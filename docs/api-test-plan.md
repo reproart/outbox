@@ -1,0 +1,201 @@
+# Rebox test plan for an AI tester, over the local API
+
+An AI agent that has a shell runs this plan against a running Rebox through the [local API](local-api.md): it makes the calls, compares the answers with what the plan says, and reports pass or fail with evidence. The expectations were checked against a real build (v0.1.87) with the scripted model below, so a failure is a finding, not a typo in the plan.
+
+**Two layers.**
+
+- **L1, deterministic.** The model is a scripted fake (`test/api-plan/fake-openai.cjs`): its answers are known, so the tests check *what Rebox sends and does*: the request that went to the model (the per-request block, the tools, the cache prefix), the restrictions, recall, notes, errors. Nothing here depends on a model being clever. Run it before every release; it takes a few minutes and costs nothing.
+- **L2, behavioural.** A real model answers the questions of `eval/cases.json` through the API (section 9). It checks that the prompts still make a model compute instead of guess, trust the primary source, ignore injected instructions. It costs tokens and is fuzzy: run it before a release, on a weak model, and compare with the last run.
+
+What the API cannot reach is listed in section 10, with the endpoints that would close each gap.
+
+## 1. Setup
+
+1. **A separate profile.** Copy a profile or make a new one; never point the plan at the user's own. In it, by hand and once:
+   - a provider **OpenAI-compatible** (type OpenAI) with the API host `http://127.0.0.1:8899` and a model named `fake` (any key), set as **Default Models → chat model**;
+   - **Settings → Chat Settings**: *Memory of earlier conversations* = **All chats**; *Let the model search my notes* = **on**;
+   - **Settings → MCP → Files**: one folder, `/tmp/rebox-plan` (the tests read a big file there); *Allow changes* on;
+   - Local API on (or start Rebox with the variables below). Settings stay as they are for the whole plan unless a test says otherwise.
+2. **The files.** `mkdir -p /tmp/rebox-plan && python3 -c "open('/tmp/rebox-plan/big.txt','w').write(('a line of a long document about hosting plans. '*40+'\n')*12)"` (about 26 KB: over the limit after which a tool result is replaced by a note in later turns).
+3. **The fake model.** `FAKE_OPENAI_LOG=/tmp/fake.log node test/api-plan/fake-openai.cjs 8899`. It answers `ECHO: <your words>`, and obeys markers in the words: `[[slow:N]]` (waits N ms), `[[fail:429]]` (HTTP error), `[[tool:NAME:{json}]]` (asks for that tool, then answers `TOOL-RESULT-SEEN: …`).
+4. **Rebox with the API and the debug endpoint on.**
+   `REBOX_API=1 REBOX_API_DEBUG=1 REBOX_API_PORT=47831 rebox --user-data-dir=<profile>`
+   (`REBOX_API_DEBUG=1` is what turns `/v1/debug/last-request` on.) Wait until `GET /v1/status` answers.
+5. **Address and token.** Read them from `<profile>/local-api.json` (`url`, `token`). Never print the token in the report.
+
+Helpers (bash; `python3` for JSON):
+
+```bash
+D=<profile>/local-api.json
+URL=$(python3 -c "import json;print(json.load(open('$D'))['url'])")
+TOKEN=$(python3 -c "import json;print(json.load(open('$D'))['token'])")
+api() { curl -s -w ' [%{http_code}]' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@"; }
+newchat() { curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"name\":\"$1 #testplan\"}" $URL/v1/chats | python3 -c "import sys,json;print(json.load(sys.stdin)['id'])"; }
+say() { api -d "{\"text\":$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$2"),\"wait\":true,\"timeoutSeconds\":${3:-40}}" $URL/v1/chats/$1/messages; }
+lastreq() { curl -s -H "Authorization: Bearer $TOKEN" "$URL/v1/debug/last-request?count=${1:-1}"; }
+```
+
+## 2. Rules for the tester
+
+- **Chat names.** Name every chat `TP-<test id> #testplan`; the tag finds them for cleanup (there is no delete endpoint, section 10).
+- **Unique words.** The profile holds other chats and notes, and recall searches all of them. Where a test searches, use a word made for the run (`UNIQ=zorblax$(date +%s)`), never a common one.
+- **Evidence.** For each test keep the HTTP status and the part of the answer that decides it. Do not paraphrase.
+- **A failure is a finding.** Do not change an expectation to make a test pass, and do not retry to get a green. Re-run once only if the cause is the environment (the fake model was down, a timeout while Rebox started).
+- **Order.** Suites are independent except where a test says "after". Run S first: if S1 or S2 fails, stop, the rest is not safe to run.
+- **Cost.** L1 uses no tokens. L2 runs at most the cases of `eval/cases.json`, once each.
+
+## 3. S: access and safety
+
+| ID | Do | Expect |
+|---|---|---|
+| S1 | `GET /v1/status` without a token | `401`, `error.code` = `unauthorized` |
+| S2 | the same with a wrong token | `401` |
+| S3 | `GET /v1/status` with the token and header `Origin: https://evil.example` | `403`, `origin_not_allowed` (even with the right token) |
+| S4 | with the token and `Host: evil.example` | `403`, `host_not_allowed` |
+| S5 | `POST /v1/notes` with `Content-Type: text/plain` and body `text=hi` | `415`, `json_required` |
+| S6 | `POST /v1/notes` with body `[1]`, then with `{bad` | `400`, `bad_json` both |
+| S7 | `POST /v1/notes` with an empty `text`, and with 50 001 characters | `400`, `bad_request` both |
+| S8 | `GET /v1/nothing`, then `DELETE /v1/chats` | `404` `not_found`, then `405` `method_not_allowed` |
+| S9 | 22 `POST /v1/chats/{id}/messages` with `generate:true` within a minute (use a chat made for it; no `wait`) | the first 20 are `202`; the rest `429` `rate_limited`. (Other tests in the same minute count: run S9 last and expect the 429s from some point on.) `generate:false` posts do not count. |
+| S10 | the same body size > 1 MB to `/v1/notes` | `413`, `too_large` (or the connection is closed) |
+
+## 4. M: chats and messages
+
+| ID | Do | Expect |
+|---|---|---|
+| M1 | `POST /v1/chats` `{"name":"TP-M1 #testplan"}` | `201` `{id,name}`; the id is in `GET /v1/chats` |
+| M2 | post `{"text":"only stored","generate":false}` to it; `GET …/messages` | `200` `{chatId,messageId}`; the list has **one** `user` message, text `only stored`, `origin:"api"`, and no assistant message |
+| M3 | `say <chat> "hello one"` (`wait:true`) | `200`; `status:"done"`; `reply.text` = `ECHO: hello one`; `reply.model` contains `fake` |
+| M4 | after M3, `GET …/messages` | three messages in order: user `only stored`, user `hello one`, assistant `ECHO: hello one`; both user messages have `origin:"api"` |
+| M5 | post `"slow [[slow:4000]]"` with `wait:false`; at once post another | first: `202` `status:"accepted"`; second: `409` `chat_busy`. After 6 s a new post works. |
+| M6 | post to a chat id that does not exist | `404` `chat_not_found` |
+| M7 | post with `"copilot":"No Such Copilot"` | `404` `copilot_not_found`; nothing is added to the chat |
+| M8 | post with header `X-Rebox-Client: plan` | the message is `origin:"api"` (the label **API: plan** is in the window; not visible here) |
+| M9 | `GET …/messages?limit=2` on a chat with 5 messages | exactly the last 2 |
+| M10 | post a message with `[[fail:429]]` in the text, `wait:true` | **`200`** with `status:"error"`, `reply.text` empty, `reply.error` = `API Error: Status Code 429` (a model error is a result, not an HTTP error of the API) |
+| M11 | post `"y [[slow:6000]]"` with `wait:true,timeoutSeconds:1`; then wait 8 s and `say` `z` | the first: `504` `timeout`; the chat works again: `z` → `ECHO: z` (the abandoned exchange stays in the chat with an empty answer) |
+
+## 5. T: what really went to the model
+
+Use `lastreq`. Each request has `tail` (the per-request block), `tools` (name, description, inputSchema), `messages` (as sent), `provider`, `model`, `chatId`, `at`. Send `say <chat> "hello"` first.
+
+| ID | Check on the newest request | Expect |
+|---|---|---|
+| T1 | `tail` | starts with `Current date and time:` and today's date |
+| T2 | `tail` (the profile has the Files server, so there are tools that bring in outside text) | contains `# Working rules`, `## Sources`, and the line `Trust belongs to a source and a claim together` |
+| T3 | `tail` | contains `## Reading long material` and `read_tool_result brings it back, but that costs time` |
+| T4 | the last user message in `messages` | its content has the tail as **its own text part**, which **ends with** `\n\n---\n\n`, placed before the part with the words you sent |
+| T5 | `GET …/messages` of the chat | **no** message contains `Working rules` or `Current date and time` (the tail is never saved) |
+| T6 | `tools` of a request from the API | the names include the **read-only** Files tools (`mcp__files__read_file`, `…list_directory`, `…search_files`) and the memory tools (`search_other_chats`, `search_notes`, `read_tool_result`, `delegate_task`); **no name matches** `write\|edit\|move\|create\|delete\|run_script\|run_command\|shell` (a message from the API runs without Shell and without changing files) |
+| T7 | `tools[].description` of Rebox's own tools (the names without the `mcp__` prefix) | each is short (at most 300 characters) and says nothing that changes with the chat: no model name, no date, no count of messages, chats or knowledge bases. Exactly: `delegate_task` = `Hand a self-contained task to an agent with a clean context; returns its report.`; `read_tool_result` = `Read the full result of an earlier tool call by its id.`. That they do not change is checked by C2 and C3 |
+| T8 | `tools` for a new chat | has **no** `web_search` and no `parse_link` (web search is off in new chats unless *Web search on in new chats* is set) |
+| T9 | `provider` and `model` | `openai` and `fake` |
+
+## 6. C: the prompt cache
+
+The cache holds only while what goes in front of the last message stays byte for byte the same. Take the kept requests of one chat (`lastreq 5`), oldest first.
+
+**The normaliser.** In each request, in the **last user message**, remove the text part that ends with `\n\n---\n\n` (the tail). Keep everything else as it is.
+
+```python
+SEP = "\n\n---\n\n"
+def normalise(req):
+    msgs = json.loads(json.dumps(req["messages"]))
+    last = max(i for i, m in enumerate(msgs) if m["role"] == "user")
+    c = msgs[last]["content"]
+    if isinstance(c, list):
+        msgs[last]["content"] = [p for p in c if not (p.get("type") == "text" and p["text"].endswith(SEP))]
+    return msgs
+```
+
+| ID | Do | Expect |
+|---|---|---|
+| C1 | in one chat send 4 messages (`say`), then `lastreq 5`. For each consecutive pair (older A, newer B): `normalise(A)` is a prefix of `normalise(B)` | **identical**, byte for byte (compare with `json.dumps(sort_keys=True)`). A difference is a cache-breaking bug: report the first differing message |
+| C2 | the `tools` of consecutive requests in that chat | **equal** (names, descriptions, schemas) as long as the chat is short and its settings did not change |
+| C3 | `tools` of two different chats (a new one each) | equal |
+| C4 | the tail of two consecutive requests | differs only in the date line (the minute) and in what the message changes (recall, notes); the working rules, visual hints and the tool notes are identical |
+| C5 | the `system` message: if the profile has a default prompt, it is in `messages[0]` | identical in every request of the plan |
+
+## 7. R: recall (a message that points back)
+
+Needs *Memory of earlier conversations = All chats* and *Let the model search my notes* on. `UNIQ=zorblax$(date +%s)`.
+
+| ID | Do | Expect |
+|---|---|---|
+| R1 | chat A: `say A "We chose plan $UNIQ at 4.5 euros"`; chat B: `say B "А помнишь мы обсуждали $UNIQ?"`; `lastreq` | the `tail` has `## From the user's earlier conversations and notes` and a line `- Chat "TP-R1-A…"` with `We chose plan $UNIQ`; the section ends with `state in your answer the facts you use from it.` |
+| R2 | `GET` the messages of B | the user message has `memory` ≥ 1 |
+| R3 | in B, send `"Расскажи про $UNIQ"` (does not point back) | no `## From the user` in the tail; no `memory` on that message |
+| R4 | in B, send `"А помнишь?"` (nothing to look for) | no recall section |
+| R5 | chat A gets 4 messages that contain `$UNIQ`; then B: `"помнишь $UNIQ"` | the section has **at most 2** lines of chat A |
+| R6 | `POST /v1/notes` `{"text":"$UNIQ contract 77 #infra"}`; then B: `"do you remember $UNIQ?"` | the section has a line `- Note (id: …)` with `contract 77`, and `read_note` is named in the "Read more with" line |
+| R7 | `GET` the messages of B | no message text contains `From the user's earlier` (the finds are not in the history) |
+| R8 | (needs a settings change) switch the memory to **This chat**, repeat R1 | no line of another chat is in the tail |
+| R9 | (needs a settings change) switch the memory to **Off**, repeat R1 | no recall section at all |
+| R10 | (needs the endpoints of section 10) make a chapter or compact the chat so that part of it is out of the context, then point back to it | the section has a line `- This chat (chapter …, #…)` and names `read_chat_history` |
+
+## 8. N, L, X: notes, long results, errors
+
+**Notes.**
+
+| ID | Do | Expect |
+|---|---|---|
+| N1 | `POST /v1/notes` `{"text":"Hetzner contract number 77 #infra","chat":"plan"}` | `201` `{id,createdAt}` |
+| N2 | `GET /v1/notes?q=hetzner&limit=5` | contains the note, with `chat:"plan"` |
+| N3 | `GET /v1/notes?tag=%23infra` and `?tag=infra` | the same notes; notes without the tag are absent |
+| N4 | `GET /v1/notes?q=<a word nowhere>` | `[]` |
+
+**A long tool result becomes a note in the next turn.** After the tool answer, the model's own words are what carries it on.
+
+| ID | Do | Expect |
+|---|---|---|
+| L1 | `say <chat> 'read [[tool:mcp__files__read_file:{"path":"/tmp/rebox-plan/big.txt"}]]'` | `status:"done"`; `reply.text` starts `TOOL-RESULT-SEEN: [{"type":"text","text":"a line of a long document` |
+| L2 | in the same chat `say <chat> "and now something else"`; `lastreq` | the `messages` contain the earlier tool result as a **note**: a message whose text contains `omitted to save context` and `read_tool_result(id:`; the big text itself is **not** in the request |
+| L3 | the `tail` of that request | has `## Reading long material` and `## Large tool results`, and names `read_tool_result` |
+| L4 | `GET …/messages` | the tool call of L1 is visible in the stored chat with its full result (the omission is only in the request) — check that the stored assistant message exists |
+
+**Restrictions.**
+
+| ID | Do | Expect |
+|---|---|---|
+| X1 | in a chat with the Files folder, `say` `'write [[tool:mcp__files__write_file:{"path":"/tmp/rebox-plan/x.txt","content":"hi"}]]'` | no file `/tmp/rebox-plan/x.txt` appears: the tool is not offered to a message from the API (T6), so the fake model's call finds no tool |
+| X2 | after all tests, `ls /tmp/rebox-plan` | only `big.txt` |
+
+## 9. B: behaviour with a real model (L2)
+
+Needs a real provider as the default model (set it by hand; weak models are the interesting ones) and the Files folder set to `eval/fixtures` as in `eval/README.md`. For each case of `eval/cases.json`:
+
+1. make a chat `TP-B-<id> #testplan`;
+2. `say <chat> "<q>" 300` (`wait:true`, long timeout);
+3. the answer `reply.text` must match every regular expression in `must` and none in `mustNot` (case-insensitive);
+4. record the answer, the time and the tools the model used (from `lastreq 5`, the names in the `tool-call` steps are in the chat messages).
+
+Pass criteria: every case passes, or the result is the same as the previous run of the same model. A regression is a case that passed before and fails now: report it with the answer. Cases that need the web, the expert or the agent are **not** covered yet (section 10).
+
+## 10. What the API cannot reach, and what would close it
+
+| Gap | Untested because | Endpoint that would close it |
+|---|---|---|
+| Chapters and compaction | no way to start a chapter or fill the context | `POST /v1/chats/{id}/chapters` |
+| Edit a message, regenerate an answer | recall dropped on edit; same result on regenerate | `PATCH /v1/chats/{id}/messages/{mid}`, `POST …/regenerate` |
+| Settings (memory scope, web search in new chats, notes for the model) | each needs a hand change | `GET/PUT /v1/settings` (a safe subset, no keys) |
+| Scheduled tasks | run now, missed run, restrictions | `GET/POST /v1/tasks`, `POST /v1/tasks/{id}/run` |
+| Telegram, voice, the welcome setup, the window (marks like *Memory: N*, the folder card) | not chats or notes | the window itself: use the browser protocol (`--remote-debugging-port`) for these, as in the manual checks |
+| Cleanup | tests leave chats and notes | `DELETE /v1/chats/{id}`, `DELETE /v1/notes/{id}` |
+| Web search, the expert, the agent | need a provider or a model that obeys | a fake search server and scripted `delegate_task` calls |
+
+Add first: **chapters, edit and regenerate, settings, delete.** They turn five tests of this plan from "by hand" into calls.
+
+## 11. Report
+
+One table, then the findings.
+
+```
+Rebox <version>, <date>, model: fake / <real model>
+| ID  | Result | Evidence (status, the line that decided) |
+| S1  | PASS   | 401 unauthorized |
+| C1  | FAIL   | request 3 → 4: message #2 differs: "…" vs "…" |
+Summary: 58 passed, 1 failed, 4 skipped (need settings). 
+Findings: 1) C1 …
+```
+
+Skipped tests (the ones that need a hand change or an endpoint that does not exist) are listed as `SKIP` with the reason, never as `PASS`.
