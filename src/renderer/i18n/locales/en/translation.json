@@ -1533,5 +1533,11 @@
   "Artifacts": "Artifacts",
   "Changed": "Changed",
   "Made": "Made",
-  "Functions of Rebox itself for the model: documents (artifacts) shown in a panel next to the chat.": "Functions of Rebox itself for the model: documents (artifacts) shown in a panel next to the chat."
+  "made by the model": "made by the model",
+  "Autopilot": "Autopilot",
+  "The model makes scheduled tasks without asking you: at most 10 of its own, never with Telegram, and never from a task, Telegram or API message. Each one shows in the chat with a Remove button.": "The model makes scheduled tasks without asking you: at most 10 of its own, never with Telegram, and never from a task, Telegram or API message. Each one shows in the chat with a Remove button.",
+  "Off: the model asks you before it makes a scheduled task.": "Off: the model asks you before it makes a scheduled task.",
+  "Task made": "Task made",
+  "Task removed": "Task removed",
+  "Functions of Rebox itself for the model: documents (artifacts) in a panel next to the chat, the app's manual, scheduled tasks.": "Functions of Rebox itself for the model: documents (artifacts) in a panel next to the chat, the app's manual, scheduled tasks."
 }

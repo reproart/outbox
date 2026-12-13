@@ -4,7 +4,7 @@ import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
 import { useParams } from '@tanstack/react-router'
-import { IconBulb, IconCopy, IconLayoutSidebarRight } from '@tabler/icons-react'
+import { IconBulb, IconCopy, IconLayoutSidebarRight, IconTrash } from '@tabler/icons-react'
 import { type FC, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -15,6 +15,8 @@ import {
   ARTIFACT_EDIT_TOOL,
   type ArtifactCardUi,
 } from '@/packages/model-calls/toolsets/artifacts'
+import { TASK_CREATE_TOOL, type TaskCardUi } from '@/packages/model-calls/toolsets/tasks'
+import { removeTaskNow } from '@/hooks/useTasks'
 import { artifactPanelStore } from '@/stores/artifactPanelStore'
 import { getToolName } from '@/packages/tools'
 import type { SearchResultItem } from '@/packages/web-search'
@@ -304,7 +306,45 @@ const ArtifactCardUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   )
 }
 
+/** Core's task_create: what was made, and a way to take it back */
+const TaskCardUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
+  const { t } = useTranslation()
+  const [removed, setRemoved] = useState(false)
+  const ui = (part.result as Record<string, unknown> | undefined)?.[TOOL_RESULT_UI_KEY] as TaskCardUi | undefined
+  if (!ui) return <GeneralToolCallUI part={part} />
+  const { task } = ui
+  return (
+    <QuietRow
+      label={`${removed ? t('Task removed') : t('Task made')}: ${task.name} · ${task.when}`}
+      status="done"
+      expanded={false}
+      actions={
+        removed ? undefined : (
+          <ActionIcon
+            variant="subtle"
+            size="xs"
+            c="chatbox-gray"
+            aria-label={t('Remove')}
+            onClick={(e) => {
+              e.stopPropagation()
+              void removeTaskNow(task.id).then(() => setRemoved(true))
+            }}
+          >
+            <ScalableIcon icon={IconTrash} size={14} />
+          </ActionIcon>
+        )
+      }
+    />
+  )
+}
+
 export const ToolCallPartUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
+  if (
+    part.toolName === TASK_CREATE_TOOL &&
+    (part.result as Record<string, unknown> | undefined)?.[TOOL_RESULT_UI_KEY]
+  ) {
+    return <TaskCardUI part={part} />
+  }
   if (part.toolName === ARTIFACT_CREATE_TOOL || part.toolName === ARTIFACT_EDIT_TOOL) {
     return <ArtifactCardUI part={part} />
   }

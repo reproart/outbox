@@ -226,6 +226,8 @@ The scheduled tasks (see the manual), and **run one now**, as the button does (i
    "lastRun": { "at": 1797083644557, "status": "done", "sessionId": "…", "telegram": "sent" } }]
 ```
 
+Each task has `createdBy: "model"` when the model made it (Core's task_create, after the user confirmed it or on the autopilot); there is no endpoint to make or remove tasks.
+
 `POST …/run` waits for the run and returns `{ "id", "lastRun" }`; `409` `task_busy` when another task is running or the chat of the task is in use. A task run through the API still goes without Shell and without changing files, and still sends its answer to Telegram if it is set to.
 
 ### `GET /v1/chats/{id}/artifacts`, `GET /v1/chats/{id}/artifacts/{artifactId}?version=`

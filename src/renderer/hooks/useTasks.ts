@@ -12,6 +12,27 @@ export async function getTasks(): Promise<ScheduledTask[]> {
   return cleanTasks(await getDefaultStore().get(tasksAtom))
 }
 
+/** Adds a task made outside the page (the model's task_create); null when the input is not a task */
+export async function addTaskNow(input: TaskInput): Promise<ScheduledTask | null> {
+  const task = makeTask(input, uuidv4())
+  if (!task) return null
+  const store = getDefaultStore()
+  await store.set(tasksAtom, [...cleanTasks(await store.get(tasksAtom)), task].slice(0, TASKS_MAX))
+  return task
+}
+
+/** Removes a task made outside the page; false when it is already gone */
+export async function removeTaskNow(id: string): Promise<boolean> {
+  const store = getDefaultStore()
+  const tasks = cleanTasks(await store.get(tasksAtom))
+  if (!tasks.some((t) => t.id === id)) return false
+  await store.set(
+    tasksAtom,
+    tasks.filter((t) => t.id !== id)
+  )
+  return true
+}
+
 /** Changes one task as it is stored now; nothing happens when the task is gone */
 export async function patchTask(id: string, change: (task: ScheduledTask) => ScheduledTask): Promise<void> {
   const store = getDefaultStore()

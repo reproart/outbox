@@ -350,6 +350,7 @@ export function createHandlers(deps: HandlerDeps) {
             schedule: t.schedule,
             chatId: t.chatId ?? null,
             nextRunAt: t.nextRunAt,
+            ...(t.createdBy ? { createdBy: t.createdBy } : {}),
             ...(t.lastRun ? { lastRun: t.lastRun } : {}),
           }))
         )

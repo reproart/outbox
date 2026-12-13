@@ -7,7 +7,9 @@ import type { ToolSet } from 'ai'
 import platform from '@/platform'
 import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
+import { type AppHelpAccess, APP_HELP_TOOL, getAppHelpToolSet } from '@/packages/model-calls/toolsets/app-help'
 import { ARTIFACT_TOOLS, type ArtifactsAccess, getArtifactsToolSet } from '@/packages/model-calls/toolsets/artifacts'
+import { getTasksToolSet, TASK_TOOLS, type TasksAccess } from '@/packages/model-calls/toolsets/tasks'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
 import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
@@ -55,6 +57,10 @@ export interface BuildToolsOptions {
   skillsSource?: string
   /** The Core server's artifacts of this chat; unset: no such tools (Core is off, or nobody could see the result) */
   artifacts?: ArtifactsAccess
+  /** Core: the manual of the app as a search for the model */
+  appHelp?: AppHelpAccess
+  /** Core: scheduled tasks; unset for a message from Telegram, a task or the API, which may not make tasks */
+  tasks?: TasksAccess
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
   mcpServers?: string[]
   /**
@@ -111,6 +117,8 @@ export async function buildToolsForSession(
     skillsSource,
     notes,
     artifacts,
+    appHelp,
+    tasks: tasksAccess,
     readOnlyTools,
   } = options
 
@@ -267,6 +275,17 @@ export async function buildToolsForSession(
     tools = { ...tools, ...artifactsToolSet.tools }
   }
 
+  const helpToolSet = toolsOk && appHelp ? getAppHelpToolSet(appHelp) : null
+  if (helpToolSet) {
+    instructions += helpToolSet.description
+    tools = { ...tools, ...helpToolSet.tools }
+  }
+  const tasksToolSet = toolsOk && tasksAccess ? getTasksToolSet(tasksAccess) : null
+  if (tasksToolSet) {
+    instructions += tasksToolSet.description
+    tools = { ...tools, ...tasksToolSet.tools }
+  }
+
   // A code tool for exact calculations, unless the Files server's run_script is already here
   if (model.isSupportToolUse() && !Object.keys(tools).some((name) => name.endsWith('run_script'))) {
     const calculateToolSet = getCalculateToolSet()
@@ -287,9 +306,11 @@ export async function buildToolsForSession(
   // The agent works with the same tools but without the conversation (so no chat history tools)
   const agentTools: ToolSet = { ...tools }
   for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
-  for (const name of ARTIFACT_TOOLS) delete agentTools[name]
+  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
   let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
-  if (artifactsToolSet) agentInstructions = agentInstructions.replace(artifactsToolSet.description, '')
+  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet]) {
+    if (set) agentInstructions = agentInstructions.replace(set.description, '')
+  }
   const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)
   if (agentToolSet) {
     instructions += agentToolSet.description

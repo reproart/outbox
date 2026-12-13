@@ -69,6 +69,18 @@ describe('requestToolApproval', () => {
     expect(state.mcp.allowedTools).toEqual({})
   })
 
+  it('a request without "always allow" asks every time, whatever was allowed before, and remembers nothing', async () => {
+    state.mcp = { allowedTools: { s1: ['write_file'] } }
+    show.mockResolvedValueOnce('allow-always')
+    await expect(requestToolApproval({ ...base, noAlways: true })).resolves.toBe('allow')
+    expect(show).toHaveBeenCalledWith('mcp-tool-approval', expect.objectContaining({ noAlways: true }))
+    expect(state.mcp.allowedTools).toEqual({ s1: ['write_file'] })
+    show.mockResolvedValueOnce('allow-once')
+    await expect(requestToolApproval({ ...base, toolName: 'make_task', noAlways: true })).resolves.toBe('allow')
+    expect(state.mcp.allowedTools).toEqual({ s1: ['write_file'] })
+    expect(show).toHaveBeenCalledTimes(2)
+  })
+
   it('asks about parallel calls one at a time', async () => {
     let resolveFirst: (v: string) => void = () => {}
     show

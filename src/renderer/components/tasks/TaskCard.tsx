@@ -55,6 +55,7 @@ export function TaskCard(props: {
         {props.chatName ? ` · ${props.chatName}` : ''}
         {props.copilotName ? ` · ${props.copilotName}` : ''}
         {task.telegram ? ' · Telegram' : ''}
+        {task.createdBy === 'model' ? ` · ${t('made by the model')}` : ''}
       </Text>
       <Text size="sm" mt={6} lineClamp={3} className="whitespace-pre-wrap">
         {task.prompt}

@@ -299,6 +299,8 @@ const MCPSettingsSchema = z.object({
   enabledBuiltinServers: z.array(z.string()),
   // Tool permissions: tools the user chose to "always allow", keyed by server id
   allowedTools: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
+  // Rebox: Core's autopilot: the model may make scheduled tasks without asking (limited, see Core in the manual). Default: off
+  coreAutopilot: z.boolean().optional().catch(undefined),
   // Run tools the server marks as read-only (readOnlyHint) without asking. Default: true
   autoApproveReadOnly: z.boolean().optional().catch(undefined),
   // Max model steps (tool call rounds) per reply. Default: DEFAULT_MAX_TOOL_STEPS

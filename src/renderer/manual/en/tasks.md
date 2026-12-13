@@ -11,6 +11,8 @@ A task is a question that Rebox asks **by itself** at the time you choose, and t
 - With **Send the answer to Telegram** the answer goes to your linked Telegram account under the task's name (*⏰ Morning news*). The switch is available when Telegram is connected ([Settings → Telegram](#telegram)). Telegram's answer instructions apply, so the text is short and fits a phone.
 - Each card shows the schedule, the next run, and how the last run went (with a link to its chat). **Run now** starts a task at once without changing its schedule; the switch pauses it; **Edit** and **Delete** do what they say.
 
+You can also just ask for it in a chat: the model makes the task after you confirm it (see [Core](#core)).
+
 ## What to know
 
 - **Rebox must be open.** The window runs the tasks; with the window closed nothing runs. A minimized window or the tray is fine. If a task was due while Rebox was closed or the computer slept, it runs **once** when Rebox is open again (marked *late*), not once for every missed time.

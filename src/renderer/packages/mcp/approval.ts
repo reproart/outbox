@@ -11,6 +11,8 @@ export interface ToolApprovalRequest {
   args: unknown
   /** The server annotates this tool as read-only (readOnlyHint) */
   readOnly: boolean
+  /** the dialog has no "Always allow" (a decision that must be made each time, or by a switch of its own) */
+  noAlways?: boolean
   abortSignal?: AbortSignal
 }
 
@@ -117,7 +119,7 @@ function askUser(request: ToolApprovalRequest): Promise<ToolApprovalChoice> {
     const { abortSignal } = request
     if (abortSignal?.aborted) return 'deny'
     // Another dialog in the queue may have just allowed this tool for good
-    if (getPolicyDecision(settingsStore.getState().mcp, request) === 'allow') return 'allow-once'
+    if (!request.noAlways && getPolicyDecision(settingsStore.getState().mcp, request) === 'allow') return 'allow-once'
 
     let onAbort: (() => void) | undefined
     const aborted = new Promise<ToolApprovalChoice>((resolve) => {
@@ -134,6 +136,7 @@ function askUser(request: ToolApprovalRequest): Promise<ToolApprovalChoice> {
         toolName: request.toolName,
         toolTitle: request.toolTitle,
         args: request.args,
+        noAlways: request.noAlways,
       }) as Promise<ToolApprovalChoice | undefined>
       const choice = await Promise.race([shown, aborted])
       return choice ?? 'deny'
@@ -147,11 +150,11 @@ function askUser(request: ToolApprovalRequest): Promise<ToolApprovalChoice> {
 }
 
 export async function requestToolApproval(request: ToolApprovalRequest): Promise<ToolApprovalDecision> {
-  const policyDecision = getPolicyDecision(settingsStore.getState().mcp, request)
+  const policyDecision = request.noAlways ? null : getPolicyDecision(settingsStore.getState().mcp, request)
   if (policyDecision) return policyDecision
 
   const choice = await askUser(request)
-  if (choice === 'allow-always') {
+  if (choice === 'allow-always' && !request.noAlways) {
     allowToolAlways(request.serverId, request.toolName)
   }
   return choice === 'deny' ? 'deny' : 'allow'

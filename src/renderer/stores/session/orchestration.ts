@@ -20,6 +20,8 @@ import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { mergeSkills } from '@shared/skills'
 import { getNotes } from '@/hooks/useNotes'
 import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
+import { tasksAccess } from '@/packages/core/tasks-access'
+import { contentsFor, helpForModel } from '@/manual/help'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
@@ -263,6 +265,18 @@ export async function orchestrateGeneration(
       artifacts:
         coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) && !answeredUserMessage?.telegram
           ? artifactsAccessFor(session.id)
+          : undefined,
+      // Core: the manual of the app, for any message
+      appHelp: coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers)
+        ? { search: (query) => helpForModel(query), contents: contentsFor }
+        : undefined,
+      // Core: tasks that the model makes need the user's yes, and not from a message that no one is there to watch
+      tasks:
+        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
+        !answeredUserMessage?.telegram &&
+        !answeredUserMessage?.scheduled &&
+        !answeredUserMessage?.api
+          ? tasksAccess()
           : undefined,
       skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
       readOnlyTools:

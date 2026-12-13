@@ -40,10 +40,11 @@ interface MCPToolApprovalProps {
   toolName: string
   toolTitle?: string
   args: unknown
+  noAlways?: boolean
 }
 
 const MCPToolApproval = NiceModal.create(
-  ({ serverId, serverName, toolName, toolTitle, args }: MCPToolApprovalProps) => {
+  ({ serverId, serverName, toolName, toolTitle, args, noAlways }: MCPToolApprovalProps) => {
     const modal = useModal()
     const { t } = useTranslation()
 
@@ -106,9 +107,11 @@ const MCPToolApproval = NiceModal.create(
           <Button variant="subtle" color="chatbox-gray" onClick={() => choose('deny')}>
             {t('Deny')}
           </Button>
-          <Button variant="light" onClick={() => choose('allow-always')}>
-            {t('Always allow')}
-          </Button>
+          {!noAlways && (
+            <Button variant="light" onClick={() => choose('allow-always')}>
+              {t('Always allow')}
+            </Button>
+          )}
           <Button onClick={() => choose('allow-once')} data-autofocus>
             {t('Allow once')}
           </Button>

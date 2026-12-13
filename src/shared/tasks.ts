@@ -45,6 +45,8 @@ export interface ScheduledTask {
   /** the answer is sent to the linked Telegram account */
   telegram: boolean
   createdAt: number
+  /** the model made it (Core's task_create), not the user: shown as such, and counted against a limit */
+  createdBy?: 'model'
   /** when it runs next; null: never again (a task that ran once) */
   nextRunAt: number | null
   lastRun?: TaskRun
@@ -124,6 +126,7 @@ export interface TaskInput {
   freshChapter?: boolean
   schedule: Schedule
   telegram: boolean
+  createdBy?: 'model'
 }
 
 /** A new task from the form, or null when the name, the prompt or the schedule is missing */
@@ -142,6 +145,7 @@ export function makeTask(input: TaskInput, id: string, now = Date.now()): Schedu
     enabled: true,
     telegram: input.telegram,
     createdAt: now,
+    ...(input.createdBy === 'model' ? { createdBy: 'model' as const } : {}),
     nextRunAt: nextRunAfter(schedule, now),
   }
 }
@@ -169,6 +173,7 @@ export function cleanTasks(raw: unknown): ScheduledTask[] {
       enabled: t.enabled !== false,
       telegram: t.telegram === true,
       createdAt: typeof t.createdAt === 'number' ? t.createdAt : 0,
+      ...(t.createdBy === 'model' ? { createdBy: 'model' as const } : {}),
       nextRunAt: typeof t.nextRunAt === 'number' ? t.nextRunAt : null,
       ...(run && typeof run.at === 'number' && (run.status === 'done' || run.status === 'error')
         ? {
@@ -213,3 +218,101 @@ export function afterRun(task: ScheduledTask, run: Omit<TaskRun, 'late'>, dueAt:
 export function taskHeader(task: Pick<ScheduledTask, 'name'>, late: boolean): string {
   return `⏰ ${task.name}${late ? ' (missed its time, ran later)' : ''}`
 }
+
+// ── tasks the model makes (Core's task_create) ───────────────────────────────────────────────────────────────────────
+
+/** How many tasks the model may have made at a time: it cannot fill the list with its own work */
+export const MODEL_TASKS_MAX = 10
+/** The model's prompt for a task: a task is a short instruction, not a document */
+export const MODEL_TASK_PROMPT_MAX = 4000
+/** A task that runs once may be at most this far ahead */
+export const MODEL_TASK_HORIZON_MS = 366 * 24 * 3_600_000
+
+export const MODEL_TASK_REPEATS = ['once', 'daily', 'weekdays', 'weekly', 'every_hours'] as const
+
+export interface ModelTaskArgs {
+  name: string
+  prompt: string
+  repeat: (typeof MODEL_TASK_REPEATS)[number]
+  /** HH:MM, local time (daily, weekdays, weekly) */
+  time?: string
+  /** 0 is Sunday (weekly) */
+  days?: number[]
+  hours?: number
+  /** "YYYY-MM-DD HH:MM", local time (once) */
+  at?: string
+  telegram?: boolean
+}
+
+const LOCAL_DATETIME = /^(\d{4})-(\d{2})-(\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)$/
+
+/** What the model asked for as a task input, or why it cannot be a task (said to the model in words) */
+export function modelTaskInput(
+  args: ModelTaskArgs,
+  now: number
+): { ok: true; input: TaskInput } | { ok: false; message: string } {
+  const name = (args.name ?? '').trim()
+  const prompt = (args.prompt ?? '').trim()
+  if (!name) return { ok: false, message: 'The task needs a name.' }
+  if (!prompt) return { ok: false, message: 'The task needs a prompt.' }
+  if (prompt.length > MODEL_TASK_PROMPT_MAX) {
+    return { ok: false, message: `The prompt is too long: at most ${MODEL_TASK_PROMPT_MAX} characters.` }
+  }
+  let schedule: Schedule | null = null
+  switch (args.repeat) {
+    case 'once': {
+      const m = LOCAL_DATETIME.exec(args.at ?? '')
+      if (!m) return { ok: false, message: 'For "once" give at as local "YYYY-MM-DD HH:MM".' }
+      const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime()
+      if (!(at > now)) return { ok: false, message: 'That time is already past.' }
+      if (at > now + MODEL_TASK_HORIZON_MS) return { ok: false, message: 'A task can be at most a year ahead.' }
+      schedule = { kind: 'once', at }
+      break
+    }
+    case 'daily':
+    case 'weekdays':
+      schedule = cleanSchedule({ kind: args.repeat, time: args.time })
+      if (!schedule) return { ok: false, message: `For "${args.repeat}" give time as HH:MM (24 hours).` }
+      break
+    case 'weekly':
+      schedule = cleanSchedule({ kind: 'weekly', days: args.days, time: args.time })
+      if (!schedule) return { ok: false, message: 'For "weekly" give days (0 is Sunday … 6) and time as HH:MM.' }
+      break
+    case 'every_hours':
+      schedule = cleanSchedule({ kind: 'interval', hours: args.hours })
+      if (!schedule) {
+        return { ok: false, message: `For "every_hours" give whole hours, 1 to ${INTERVAL_HOURS_MAX}.` }
+      }
+      break
+    default:
+      return { ok: false, message: `repeat must be one of: ${MODEL_TASK_REPEATS.join(', ')}.` }
+  }
+  return {
+    ok: true,
+    input: { name, prompt, schedule, telegram: args.telegram === true, createdBy: 'model' },
+  }
+}
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** A schedule in words, for the dialog and the tool results */
+export function scheduleText(schedule: Schedule): string {
+  switch (schedule.kind) {
+    case 'daily':
+      return `every day at ${schedule.time}`
+    case 'weekdays':
+      return `on weekdays at ${schedule.time}`
+    case 'weekly':
+      return `every ${schedule.days.map((d) => DAY_NAMES[d]).join(', ')} at ${schedule.time}`
+    case 'interval':
+      return `every ${schedule.hours} h`
+    case 'once': {
+      const d = new Date(schedule.at)
+      const p = (n: number) => String(n).padStart(2, '0')
+      return `once, ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+    }
+  }
+}
+
+/** The tasks the model made that are still there */
+export const modelTaskCount = (tasks: ScheduledTask[]): number => tasks.filter((t) => t.createdBy === 'model').length

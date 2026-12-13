@@ -5,10 +5,14 @@ import {
   cleanTasks,
   dueTasks,
   LATE_AFTER_MS,
+  MODEL_TASK_PROMPT_MAX,
   makeTask,
+  modelTaskCount,
+  modelTaskInput,
   nextRunAfter,
   type Schedule,
   type ScheduledTask,
+  scheduleText,
   taskHeader,
 } from './tasks'
 
@@ -142,5 +146,65 @@ describe('tasks', () => {
   it('names the task first in what goes to Telegram', () => {
     expect(taskHeader({ name: 'Digest' }, false)).toBe('⏰ Digest')
     expect(taskHeader({ name: 'Digest' }, true)).toContain('missed its time')
+  })
+})
+
+describe('tasks the model makes', () => {
+  const NOW = new Date(2026, 11, 13, 10, 0).getTime()
+  const base = { name: 'Digest', prompt: 'Summarise the news' }
+
+  it("turns a daily request into a task input marked as the model's", () => {
+    const r = modelTaskInput({ ...base, repeat: 'daily', time: '08:30' }, NOW)
+    expect(r).toEqual({
+      ok: true,
+      input: {
+        name: 'Digest',
+        prompt: 'Summarise the news',
+        schedule: { kind: 'daily', time: '08:30' },
+        telegram: false,
+        createdBy: 'model',
+      },
+    })
+    const task = r.ok ? makeTask(r.input, 'x', NOW) : null
+    expect(task?.createdBy).toBe('model')
+    expect(cleanTasks([task])[0].createdBy).toBe('model')
+  })
+
+  it('reads a one-time local date and refuses the past and the far future', () => {
+    const ok = modelTaskInput({ ...base, repeat: 'once', at: '2026-12-14 09:00' }, NOW)
+    expect(ok.ok && ok.input.schedule).toEqual({ kind: 'once', at: new Date(2026, 11, 14, 9, 0).getTime() })
+    expect(modelTaskInput({ ...base, repeat: 'once', at: '2026-12-13 09:00' }, NOW)).toMatchObject({ ok: false })
+    expect(modelTaskInput({ ...base, repeat: 'once', at: '2028-01-01 09:00' }, NOW)).toMatchObject({ ok: false })
+    expect(modelTaskInput({ ...base, repeat: 'once', at: 'tomorrow' }, NOW)).toMatchObject({ ok: false })
+  })
+
+  it('says what is missing for each kind', () => {
+    expect(modelTaskInput({ ...base, repeat: 'daily' }, NOW)).toMatchObject({ ok: false })
+    expect(modelTaskInput({ ...base, repeat: 'weekly', time: '09:00' }, NOW)).toMatchObject({ ok: false })
+    expect(modelTaskInput({ ...base, repeat: 'weekly', time: '09:00', days: [1, 5] }, NOW)).toMatchObject({ ok: true })
+    expect(modelTaskInput({ ...base, repeat: 'every_hours', hours: 0 }, NOW)).toMatchObject({ ok: false })
+    expect(modelTaskInput({ ...base, repeat: 'every_hours', hours: 6 }, NOW)).toMatchObject({ ok: true })
+    expect(modelTaskInput({ ...base, repeat: 'sometimes' as never }, NOW)).toMatchObject({ ok: false })
+  })
+
+  it('refuses an empty name or prompt and a long prompt', () => {
+    expect(modelTaskInput({ ...base, name: ' ', repeat: 'daily', time: '08:00' }, NOW)).toMatchObject({ ok: false })
+    expect(modelTaskInput({ ...base, prompt: '', repeat: 'daily', time: '08:00' }, NOW)).toMatchObject({ ok: false })
+    expect(
+      modelTaskInput({ ...base, prompt: 'x'.repeat(MODEL_TASK_PROMPT_MAX + 1), repeat: 'daily', time: '08:00' }, NOW)
+    ).toMatchObject({ ok: false })
+  })
+
+  it("writes a schedule in words and counts the model's tasks", () => {
+    expect(scheduleText({ kind: 'weekly', days: [1, 5], time: '09:00' })).toBe('every Mon, Fri at 09:00')
+    expect(scheduleText({ kind: 'interval', hours: 6 })).toBe('every 6 h')
+    expect(scheduleText({ kind: 'once', at: new Date(2026, 11, 14, 9, 5).getTime() })).toBe('once, 2026-12-14 09:05')
+    const mine = makeTask(
+      { ...base, schedule: { kind: 'daily', time: '08:00' }, telegram: false, createdBy: 'model' },
+      'a',
+      NOW
+    )
+    const yours = makeTask({ ...base, schedule: { kind: 'daily', time: '08:00' }, telegram: false }, 'b', NOW)
+    expect(modelTaskCount([mine, yours].filter((t): t is NonNullable<typeof t> => !!t))).toBe(1)
   })
 })

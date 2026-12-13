@@ -1,6 +1,6 @@
 # Rebox test plan for an AI tester, over the local API
 
-An AI agent that has a shell runs this plan against a running Rebox through the [local API](local-api.md): it makes the calls, compares the answers with what the plan says, and reports pass or fail with evidence. The expectations were checked against a real build (v0.1.89) with the scripted model below, so a failure is a finding, not a typo in the plan.
+An AI agent that has a shell runs this plan against a running Rebox through the [local API](local-api.md): it makes the calls, compares the answers with what the plan says, and reports pass or fail with evidence. The expectations were checked against a real build (v0.1.90) with the scripted model below, so a failure is a finding, not a typo in the plan.
 
 **Two layers.**
 
@@ -214,6 +214,20 @@ Core must be on (the default of a new profile; in an old one: hammer menu → Co
 
 The panel itself (it opens on a new artifact, hides with its cross, opens again from the header, shows an older version) is a window matter: check it by hand or with the browser protocol, see section 10.
 
+## 8d. CT: Core's manual and tasks
+
+| ID | Do | Expect |
+|---|---|---|
+| CT1 | `say` `[[tool:app_help:{"query":"how do I link Telegram"}]]` | the reply text begins `{"sections":[{"page":"Telegram","section":"Set it up"` (the first section is of the Telegram page) |
+| CT2 | the same in Russian: `{"query":"как подключить телеграм"}` | the first section is again of the Telegram page, with Russian text |
+| CT3 | `app_help` with `{"query":"zzqqxx"}` | `{"sections":[],"note":…,"pages":[…]}` with the page titles |
+| CT4 | `lastreq` after any API message | the tail has `## Questions about Rebox itself` and the tools have `app_help`; **no** `## Scheduled tasks` section and **no** `task_create` or `task_list` (a message from the API may not make tasks) |
+| CT5 | `POST /v1/tasks/{id}/run` for a task, then `lastreq` | the same: `app_help` is there, `task_create` is not (a message from a task may not make tasks) |
+| CT6 | `say` `[[tool:task_create:{"name":"xx-ct6","prompt":"y","repeat":"daily","time":"08:00"}]]` through the API anyway | the model has no such tool: the reply text is `TOOL-RESULT-SEEN: Model tried to call unavailable tool 'task_create'…`, and `GET /v1/tasks` has no task `xx-ct6` |
+| CT7 | take `core` out of the enabled built-in servers; `say`; `lastreq` | none of `app_help`, `task_*`, `artifact_*` and none of the three sections |
+
+By hand, in the window (the dialog is a window matter, see section 10): type the `task_create` line above in a chat. **Expect** a dialog "Core wants to run Make a scheduled task" with the name, the schedule in words, `send to Telegram: no` and the prompt, and **no** "Always allow"; **Deny** → no task and the model is told not to retry; **Allow once** → a task `createdBy:"model"` in `GET /v1/tasks`, a line *Task made* in the chat whose trash button removes it. With **Settings → MCP → Core → Autopilot** on: no dialog; a `telegram:true` request still makes a task without Telegram; an 11th task of the model is refused with "You have already made 10 tasks".
+
 ## 9. B: behaviour with a real model (L2)
 
 Needs a real provider as the default model (set it by hand; weak models are the interesting ones) and the Files folder set to `eval/fixtures` as in `eval/README.md`. For each case of `eval/cases.json`:
@@ -233,6 +247,7 @@ Pass criteria: every case passes, or the result is the same as the previous run 
 | Making a task and its schedule, a missed run | tasks can be listed and run, not made | `POST /v1/tasks`, `PATCH`, `DELETE` |
 | Telegram, voice, the welcome setup, the window (marks like *Memory: N*, the folder card) | not chats or notes | the window itself: use the browser protocol (`--remote-debugging-port`) for these, as in the manual checks |
 | Web search, the expert, the agent | need a provider or a model that obeys | a fake search server and scripted `delegate_task` calls |
+| Making a task through Core (the dialog, Remove, the autopilot) | needs a message typed in the window; a message from the API may not make tasks | the browser protocol: type in the input box, click the dialog |
 | The artifact panel (open, hide, versions, the sandbox of an html page) | it is part of the window | the browser protocol (`--remote-debugging-port`): the panel has `data-testid="artifact-panel"` |
 | Knowledge bases, copilots, skills | not in the API | endpoints to list and attach them |
 
