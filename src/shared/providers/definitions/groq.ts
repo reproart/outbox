@@ -7,20 +7,31 @@ export const groqProvider = defineProvider({
   name: 'Groq',
   type: ModelProviderType.OpenAI,
   modelsDevProviderId: 'groq',
-  curatedModelIds: [
-    'meta-llama/llama-4-scout-17b-16e-instruct',
-    'meta-llama/llama-4-maverick-17b-128e-instruct',
-    'llama-3.3-70b-versatile',
-    'moonshotai/kimi-k2-instruct-0905',
-    'qwen/qwen3-32b',
-    'llama-3.1-8b-instant',
-  ],
+  curatedModelIds: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
   urls: {
     website: 'https://groq.com/',
   },
   defaultSettings: {
     apiHost: 'https://api.groq.com/openai',
     models: [
+      {
+        modelId: 'openai/gpt-oss-120b',
+        capabilities: ['reasoning', 'tool_use'],
+        contextWindow: 131_072,
+        maxOutput: 65_536,
+      },
+      {
+        modelId: 'openai/gpt-oss-20b',
+        capabilities: ['reasoning', 'tool_use'],
+        contextWindow: 131_072,
+        maxOutput: 65_536,
+      },
+      {
+        modelId: 'qwen/qwen3.8-27b',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 131_072,
+        maxOutput: 16_384,
+      },
       {
         modelId: 'meta-llama/llama-4-scout-17b-16e-instruct',
         contextWindow: 131_072,

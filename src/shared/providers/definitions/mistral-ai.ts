@@ -8,11 +8,10 @@ export const mistralAIProvider = defineProvider({
   type: ModelProviderType.OpenAI,
   modelsDevProviderId: 'mistral',
   curatedModelIds: [
-    'mistral-medium-2604',
-    'mistral-small-2603',
-    'mistral-large-2512',
-    'pixtral-large-latest',
-    'codestral-latest',
+    'mistral-large-latest',
+    'mistral-small-latest',
+    'ministral-14b-latest',
+    'ministral-8b-latest',
     'mistral-embed',
   ],
   urls: {
@@ -21,6 +20,30 @@ export const mistralAIProvider = defineProvider({
   defaultSettings: {
     apiHost: 'https://api.mistral.ai/v1',
     models: [
+      {
+        modelId: 'mistral-large-latest',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_048_576,
+        maxOutput: 262_144,
+      },
+      {
+        modelId: 'mistral-small-latest',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 262_144,
+        maxOutput: 256_000,
+      },
+      {
+        modelId: 'ministral-14b-latest',
+        capabilities: ['vision', 'tool_use'],
+        contextWindow: 262_144,
+        maxOutput: 262_144,
+      },
+      {
+        modelId: 'ministral-8b-latest',
+        capabilities: ['vision', 'tool_use'],
+        contextWindow: 262_144,
+        maxOutput: 262_144,
+      },
       {
         modelId: 'mistral-medium-2604',
         nickname: 'Mistral Medium 3.5',

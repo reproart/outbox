@@ -69,7 +69,7 @@ describe('settingsStore persistence', () => {
       providers: {
         openai: {
           apiKey: 'sk-openai',
-          models: [{ modelId: 'gpt-5' }],
+          models: [{ modelId: 'gpt-6.3-astra' }],
         },
       },
       customProviders: [
@@ -88,7 +88,7 @@ describe('settingsStore persistence', () => {
     const hydrated = await initSettingsStore()
 
     expect(hydrated.providers?.openai?.apiKey).toBe('sk-openai')
-    expect(hydrated.providers?.openai?.models).toEqual([{ modelId: 'gpt-5' }])
+    expect(hydrated.providers?.openai?.models).toEqual([{ modelId: 'gpt-6.3-astra' }])
     expect(hydrated.customProviders).toEqual([
       {
         id: 'custom-openai',

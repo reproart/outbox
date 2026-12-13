@@ -8,7 +8,7 @@ export const claudeProvider = defineProvider({
   name: 'Claude',
   type: ModelProviderType.Claude,
   modelsDevProviderId: 'anthropic',
-  curatedModelIds: ['claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
+  curatedModelIds: ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
   urls: {
     website: 'https://www.anthropic.com',
   },
@@ -16,6 +16,30 @@ export const claudeProvider = defineProvider({
     apiHost: 'https://api.anthropic.com/v1',
     // https://docs.anthropic.com/en/docs/about-claude/models/overview
     models: [
+      {
+        modelId: 'claude-fable-5-2',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 128_000,
+      },
+      {
+        modelId: 'claude-opus-5-5',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 128_000,
+      },
+      {
+        modelId: 'claude-sonnet-5-5',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 128_000,
+      },
+      {
+        modelId: 'claude-haiku-5-5',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 128_000,
+      },
       {
         modelId: 'claude-opus-4-8',
         contextWindow: 1_000_000,

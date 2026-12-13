@@ -105,3 +105,17 @@ describe('google-thinking utils', () => {
     expect(config).toEqual({ thinkingBudget: 1024, includeThoughts: true })
   })
 })
+
+describe('the Gemini 4 line and 3.8 Flash (ai.google.dev/gemini-api/docs/thinking)', () => {
+  it('thinks by level, with the levels each model accepts', () => {
+    for (const id of ['gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-carbon']) {
+      expect(getGoogleThinkingMode(id)).toBe('level')
+      expect(getSupportedGoogleThinkingLevels(id)).toEqual(['low', 'medium', 'high'])
+    }
+    // 3.8 Flash has no "minimal", unlike the other Flash models
+    expect(getSupportedGoogleThinkingLevels('gemini-3.8-flash')).toEqual(['low', 'medium', 'high'])
+    expect(getSupportedGoogleThinkingLevels('gemini-3.6-flash')).toEqual(['minimal', 'low', 'medium', 'high'])
+    expect(getSupportedGoogleThinkingLevels('gemini-3.5-flash-lite')).toEqual(['minimal', 'low', 'medium', 'high'])
+    expect(getSupportedGoogleThinkingLevels('gemini-3.1-flash-lite-image')).toEqual(['minimal', 'high'])
+  })
+})

@@ -48,7 +48,8 @@ const BUILTIN_IMAGE_MODELS: Partial<Record<ModelProviderEnum, ImageModelOption[]
     { modelId: 'gpt-image-1-mini', displayName: 'GPT Image 1 Mini' },
   ],
   [ModelProviderEnum.Gemini]: [
-    { modelId: 'gemini-3-pro-image-preview', displayName: 'Gemini 3 Pro Image' },
+    { modelId: 'gemini-3-pro-image', displayName: 'Gemini 3 Pro Image' },
+    { modelId: 'gemini-3.1-flash-lite-image', displayName: 'Gemini 3.1 Flash Lite Image' },
     { modelId: 'gemini-2.5-flash-image', displayName: 'Gemini 2.5 Flash Image' },
   ],
 }

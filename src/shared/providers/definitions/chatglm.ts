@@ -7,10 +7,40 @@ export const chatGLMProvider = defineProvider({
   name: 'ChatGLM6B',
   type: ModelProviderType.OpenAI,
   modelsDevProviderId: 'zhipuai',
-  curatedModelIds: ['glm-5.1', 'glm-5', 'glm-5v-turbo', 'glm-4.7', 'glm-4.7-flash', 'glm-4.5'],
+  curatedModelIds: ['glm-5.4', 'glm-5.3', 'glm-5.3-flashx', 'glm-5.3-flash', 'glm-5.2', 'glm-5v-turbo'],
   defaultSettings: {
     apiHost: 'https://open.bigmodel.cn/api/paas/v4/',
     models: [
+      {
+        modelId: 'glm-5.4',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 131_072,
+      },
+      {
+        modelId: 'glm-5.3',
+        capabilities: ['reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 131_072,
+      },
+      {
+        modelId: 'glm-5.3-flashx',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 131_072,
+      },
+      {
+        modelId: 'glm-5.3-flash',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 131_072,
+      },
+      {
+        modelId: 'glm-5.2',
+        capabilities: ['reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 131_072,
+      },
       {
         modelId: 'glm-5.1',
         capabilities: ['reasoning', 'tool_use'],

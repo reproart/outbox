@@ -7,13 +7,31 @@ export const xaiProvider = defineProvider({
   name: 'xAI',
   type: ModelProviderType.OpenAI,
   modelsDevProviderId: 'xai',
-  curatedModelIds: ['grok-4.3', 'grok-4-1-fast', 'grok-4-1-fast-non-reasoning', 'grok-4-fast', 'grok-4'],
+  curatedModelIds: ['grok-4.7', 'grok-4.6', 'grok-4.3', 'grok-4.20-0309-reasoning'],
   urls: {
     website: 'https://x.ai/',
   },
   defaultSettings: {
     apiHost: 'https://api.x.ai',
     models: [
+      {
+        modelId: 'grok-4.7',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 500_000,
+        maxOutput: 500_000,
+      },
+      {
+        modelId: 'grok-4.6',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 500_000,
+        maxOutput: 500_000,
+      },
+      {
+        modelId: 'grok-4.20-0309-reasoning',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_000_000,
+        maxOutput: 30_000,
+      },
       {
         modelId: 'grok-4.3',
         contextWindow: 256_000,

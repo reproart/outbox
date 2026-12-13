@@ -24,6 +24,18 @@ function createMoonshotProvider(config: {
       apiHost: config.apiHost,
       models: [
         {
+          modelId: 'kimi-k3.1-pro',
+          capabilities: ['vision', 'reasoning', 'tool_use'],
+          contextWindow: 1_048_576,
+          maxOutput: 1_048_576,
+        },
+        {
+          modelId: 'kimi-k3',
+          capabilities: ['vision', 'reasoning', 'tool_use'],
+          contextWindow: 1_048_576,
+          maxOutput: 1_048_576,
+        },
+        {
           modelId: 'kimi-k2.6',
           capabilities: ['tool_use'],
           contextWindow: 256_000,

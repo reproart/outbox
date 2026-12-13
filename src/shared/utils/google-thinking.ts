@@ -8,7 +8,12 @@ export interface GoogleThinkingConfig {
 }
 
 const GOOGLE_THINKING_LEVELS_BY_MODEL: Array<[RegExp, GoogleThinkingLevel[]]> = [
-  // Per official Gemini thinking docs:
+  // Gemini 4 and 3.8 Flash: low/medium/high (Gemini 4 Neon and Hydrogen also take xhigh, which the app does not offer)
+  [/^gemini-4-/i, ['low', 'medium', 'high']],
+  [/^gemini-3\.8-flash/i, ['low', 'medium', 'high']],
+  // the image model of the Flash Lite line: minimal or high only
+  [/^gemini-3\.1-flash-lite-image/i, ['minimal', 'high']],
+  // Per official Gemini thinking docs (ai.google.dev/gemini-api/docs/thinking):
   // - Pro models support low/medium/high (no minimal)
   // - Flash and Flash-Lite models support minimal/low/medium/high
   [/^gemini-3\.?[\d]*-pro(?!-image)/i, ['low', 'medium', 'high']],
@@ -18,7 +23,7 @@ const GOOGLE_THINKING_LEVELS_BY_MODEL: Array<[RegExp, GoogleThinkingLevel[]]> = 
 
 export function getGoogleThinkingMode(modelId: string): GoogleThinkingMode {
   const id = modelId.toLowerCase()
-  if (id.startsWith('gemini-3')) {
+  if (id.startsWith('gemini-3') || id.startsWith('gemini-4')) {
     return 'level'
   }
 

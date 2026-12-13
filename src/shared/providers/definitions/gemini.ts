@@ -8,15 +8,13 @@ export const geminiProvider = defineProvider({
   type: ModelProviderType.Gemini,
   modelsDevProviderId: 'google',
   curatedModelIds: [
-    'gemini-3.5-flash',
-    'gemini-3.1-pro-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-3-flash-preview',
-    'gemini-3-pro-image-preview',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-pro',
-    'gemini-2.5-flash-image',
+    'gemini-4-neon',
+    'gemini-4-hydrogen',
+    'gemini-4-carbon',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3-pro-image',
+    'gemini-3.1-flash-lite-image',
   ],
   urls: {
     website: 'https://gemini.google.com/',
@@ -25,6 +23,48 @@ export const geminiProvider = defineProvider({
     apiHost: 'https://generativelanguage.googleapis.com',
     // https://ai.google.dev/models/gemini
     models: [
+      {
+        modelId: 'gemini-4-neon',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_048_576,
+        maxOutput: 65_536,
+      },
+      {
+        modelId: 'gemini-4-hydrogen',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_048_576,
+        maxOutput: 65_536,
+      },
+      {
+        modelId: 'gemini-4-carbon',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_048_576,
+        maxOutput: 32_768,
+      },
+      {
+        modelId: 'gemini-3.8-flash',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_048_576,
+        maxOutput: 65_536,
+      },
+      {
+        modelId: 'gemini-3.5-flash-lite',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_048_576,
+        maxOutput: 65_536,
+      },
+      {
+        modelId: 'gemini-3-pro-image',
+        capabilities: ['vision', 'reasoning'],
+        contextWindow: 65_536,
+        maxOutput: 32_768,
+      },
+      {
+        modelId: 'gemini-3.1-flash-lite-image',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 65_536,
+        maxOutput: 4_096,
+      },
       {
         modelId: 'gemini-3.5-flash',
         capabilities: ['vision', 'reasoning', 'tool_use'],

@@ -25,6 +25,18 @@ function createMiniMaxProvider(config: {
       apiHost: config.apiHost,
       models: [
         {
+          modelId: 'MiniMax-M4',
+          capabilities: ['vision', 'reasoning', 'tool_use'],
+          contextWindow: 1_000_000,
+          maxOutput: 262_144,
+        },
+        {
+          modelId: 'MiniMax-M3.1-Flash',
+          capabilities: ['vision', 'reasoning', 'tool_use'],
+          contextWindow: 1_000_000,
+          maxOutput: 524_288,
+        },
+        {
           modelId: 'MiniMax-M3',
         },
         {

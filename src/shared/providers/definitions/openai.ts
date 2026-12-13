@@ -10,15 +10,10 @@ export const openaiProvider = defineProvider({
   type: ModelProviderType.OpenAI,
   modelsDevProviderId: 'openai',
   curatedModelIds: [
-    'gpt-5.4',
-    'gpt-5.4-mini',
-    'gpt-5.4-nano',
-    'gpt-5.2',
-    'gpt-5.2-pro',
-    'o4-mini',
-    'o3-pro',
-    'gpt-4.1',
-    'gpt-4.1-mini',
+    'gpt-6.3-astra',
+    'gpt-6.2-sol',
+    'gpt-6.1-terra',
+    'gpt-6-luna',
     'text-embedding-3-small',
     'text-embedding-3-large',
   ],
@@ -29,6 +24,30 @@ export const openaiProvider = defineProvider({
     apiHost: 'https://api.openai.com',
     // https://platform.openai.com/docs/models
     models: [
+      {
+        modelId: 'gpt-6.3-astra',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_050_000,
+        maxOutput: 128_000,
+      },
+      {
+        modelId: 'gpt-6.2-sol',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_050_000,
+        maxOutput: 128_000,
+      },
+      {
+        modelId: 'gpt-6.1-terra',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_050_000,
+        maxOutput: 128_000,
+      },
+      {
+        modelId: 'gpt-6-luna',
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+        contextWindow: 1_050_000,
+        maxOutput: 128_000,
+      },
       {
         modelId: 'gpt-5.4',
         capabilities: ['vision', 'tool_use', 'reasoning'],
