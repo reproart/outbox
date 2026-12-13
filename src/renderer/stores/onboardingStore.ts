@@ -3,13 +3,22 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import storage from '@/storage'
 
 export interface OnboardingState {
-  /** Whether the user has completed the onboarding guide */
+  /** Whether the user has completed the onboarding guide (the welcome setup; skipping it counts) */
   completed: boolean
+  /** The welcome setup was opened (so that a start that closed it half way can offer it once more) */
+  started?: boolean
+  /** The step the welcome setup stopped at */
+  step?: string
+  /** The offer to go on was made once: it is not made again */
+  resumeOffered?: boolean
 }
 
 interface OnboardingActions {
   /** Mark onboarding as completed */
   markCompleted: () => void
+  /** The welcome setup is at this step */
+  setStep: (step: string) => void
+  markResumeOffered: () => void
   /** Reset onboarding state (for testing/debugging) */
   reset: () => void
 }
@@ -20,8 +29,10 @@ export const onboardingStore = createStore<OnboardingState & OnboardingActions>(
       completed: false,
 
       markCompleted: () => set({ completed: true }),
+      setStep: (step) => set({ started: true, step }),
+      markResumeOffered: () => set({ resumeOffered: true }),
 
-      reset: () => set({ completed: false }),
+      reset: () => set({ completed: false, started: false, step: undefined, resumeOffered: false }),
     }),
     {
       name: 'onboarding',

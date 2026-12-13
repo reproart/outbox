@@ -5,6 +5,7 @@ import * as Sentry from '@shared/utils/sentry'
 import { identity, pickBy } from 'lodash'
 import { getModelDisplayName } from '@/packages/model-setting-utils'
 import { trackEvent } from '@/utils/track'
+import { settingsStore } from '../settingsStore'
 import { uiStore } from '../uiStore'
 
 /**
@@ -16,7 +17,9 @@ export function getSessionWebBrowsing(sessionId: string, provider: string | unde
   if (sessionValue !== undefined) {
     return sessionValue
   }
-  // Default: true for ChatboxAI, false for others
+  // Default: what the user chose for new chats, else true for ChatboxAI and false for others
+  const chosen = settingsStore.getState().getSettings().newChatsWebSearch
+  if (chosen !== undefined) return chosen
   return provider === ModelProviderEnum.ChatboxAI
 }
 

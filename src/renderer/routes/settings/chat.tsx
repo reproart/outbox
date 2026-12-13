@@ -662,6 +662,16 @@ function ContextManagementSection() {
         </Text>
       </Stack>
 
+      {/* Web search in a new chat: off unless the user wants it (the welcome setup offers it) */}
+      <Switch
+        label={t('Web search on in new chats')}
+        checked={settings.newChatsWebSearch === true}
+        description={t(
+          'A new chat starts with web search on. It needs a search provider (Settings → Web Search); you can switch it off in a chat at any time.'
+        )}
+        onChange={(e) => setSettings({ newChatsWebSearch: e.currentTarget.checked })}
+      />
+
       {/* The notes the user saved: may the model search them */}
       <Switch
         label={t('Let the model search my notes')}

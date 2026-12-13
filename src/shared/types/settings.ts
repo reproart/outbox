@@ -475,6 +475,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   // stays where it was put by hand ('manual')
   // Rebox: the model may search the user's saved notes (off by default: what it reads goes to the provider)
   notesForModel: z.boolean().optional().catch(undefined),
+  // Rebox: web search is on in new chats (otherwise it is off, except for Chatbox AI); set by the welcome setup
+  newChatsWebSearch: z.boolean().optional().catch(undefined),
   chatListSort: z.enum(['activity', 'manual']).optional().catch(undefined),
   webPicturesInAnswers: z.boolean().optional().catch(undefined),
   // Keep large tool results (files read, search hits, MCP output) only for the turn they were

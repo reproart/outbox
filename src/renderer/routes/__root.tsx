@@ -169,7 +169,7 @@ function Root() {
       setRemoteConfig(async (prev) => ({ ...(await prev), ...remoteConfig }))
 
       // Skip guide-related checks if already on guide or settings/mcp page
-      if (location.pathname === '/guide' || location.pathname === '/settings/mcp') {
+      if (location.pathname === '/guide' || location.pathname === '/welcome' || location.pathname === '/settings/mcp') {
         initialized.current = true
         return
       }
@@ -194,8 +194,15 @@ function Root() {
 
       // Auto-navigate to guide for new users who need setup
       if (!isExceeded && !onboardingCompleted && needsSetup) {
-        // Rebox: skip the upstream Chatbox AI onboarding chat, go straight to provider setup
-        router.navigate({ to: '/settings/provider', replace: true })
+        // Rebox: the welcome setup (keys, a model, the offline resources) instead of the upstream onboarding chat
+        router.navigate({ to: '/welcome', replace: true })
+        return
+      }
+      // a setup that was closed half way is offered once more, once
+      const onboarding = onboardingStore.getState()
+      if (!isExceeded && !onboarding.completed && onboarding.started && !onboarding.resumeOffered) {
+        onboarding.markResumeOffered()
+        router.navigate({ to: '/welcome', replace: true })
         return
       }
 
@@ -210,6 +217,8 @@ function Root() {
   }, [setOpenAboutDialog, setRemoteConfig, location.pathname, isExceeded, isExceededResolved])
 
   const showSidebar = useUIStore((s) => s.showSidebar)
+  // the welcome setup has the whole window to itself
+  const onWelcome = location.pathname.startsWith('/welcome')
   const sidebarWidth = useSidebarWidth()
 
   const _theme = useTheme()
@@ -317,12 +326,12 @@ function Root() {
       <BackgroundImageOverlay />
       {platform.type === 'desktop' && (getOS() === 'Windows' || getOS() === 'Linux') && <ExitFullscreenButton />}
       <Grid container className="h-full relative z-[1]">
-        <Sidebar />
+        {!onWelcome && <Sidebar />}
         <Box
           className="h-full w-full"
           sx={{
             flexGrow: 1,
-            ...(showSidebar
+            ...(showSidebar && !onWelcome
               ? language === 'ar'
                 ? { paddingRight: { sm: `${sidebarWidth}px` } }
                 : { paddingLeft: { sm: `${sidebarWidth}px` } }

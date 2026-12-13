@@ -7,12 +7,24 @@ export const deepseekProvider = defineProvider({
   name: 'DeepSeek',
   type: ModelProviderType.OpenAI,
   modelsDevProviderId: 'deepseek',
-  curatedModelIds: ['deepseek-chat', 'deepseek-reasoner'],
+  curatedModelIds: ['deepseek-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
   urls: {
     website: 'https://www.deepseek.com/',
   },
   defaultSettings: {
     models: [
+      {
+        // the fast and cheap one; thinking is on by default, and can be switched off
+        modelId: 'deepseek-flash',
+        contextWindow: 1_000_000,
+        capabilities: ['reasoning', 'tool_use', 'vision'],
+      },
+      {
+        modelId: 'deepseek-v4-pro',
+        contextWindow: 1_000_000,
+        capabilities: ['reasoning', 'tool_use'],
+      },
+      // the earlier names, for chats that still use them
       {
         modelId: 'deepseek-chat',
         contextWindow: 128_000,

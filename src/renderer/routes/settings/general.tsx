@@ -21,6 +21,7 @@ import {
 } from '@/packages/backup/export'
 import { getArchiveBridge } from '@/packages/backup/platform-bridge'
 import platform from '@/platform'
+import { router } from '@/router'
 import storage from '@/storage'
 import { getMetaStorage, recoverSessionList } from '@/stores/chatStore'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -497,6 +498,23 @@ const ImportExportDataSection = () => {
         </Stack>
         <BackupImport disabled={isExporting} onBusyChange={setIsImporting} />
       </Stack>
+
+      {platform.type === 'desktop' && (
+        <>
+          <Divider />
+          <Stack gap="xs">
+            <Title order={5}>{t('Welcome setup')}</Title>
+            <Text c="chatbox-tertiary">
+              {t('The short setup of the first start: keys, a model, the offline resources. Run it again any time.')}
+            </Text>
+            <div>
+              <Button variant="light" onClick={() => void router.navigate({ to: '/welcome' })}>
+                {t('Run the welcome setup')}
+              </Button>
+            </div>
+          </Stack>
+        </>
+      )}
     </>
   )
 }

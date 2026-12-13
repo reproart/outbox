@@ -2,6 +2,20 @@
 
 Rebox is a desktop client for AI models. It talks to the providers you set up yourself (OpenAI, Claude, Gemini, DeepSeek, OpenRouter, local servers such as Ollama, LM Studio or vLLM) and keeps your chats, settings and keys on your computer.
 
+## First start: the welcome setup
+
+On a clean install Rebox opens a short **welcome setup**. Every step can be skipped, nothing is required, and a step you finish is saved at once, so closing it half way loses nothing (it is offered once more at the next start). You can run it again any time from **Settings → General → Run the welcome setup**.
+
+1. **Restore from a backup** (on the first screen), if you are moving from another install.
+2. **Your keys**: DeepSeek and OpenRouter. Each key is checked with a request that costs nothing, so a wrong key is told at once. With a DeepSeek key Rebox sets the fast model (`deepseek-flash`) as the default and for naming chats, DeepSeek as the web search, and web search on in new chats, but only where you have not chosen anything yet; the last screen lists what it set.
+3. **Choose a model** (with an OpenRouter key): the newest models of the well-known vendors, from OpenRouter's live list with the price per million tokens, and a search over all models.
+4. **Check that it works**: a short test message in a chat of its own, with the reason if it fails.
+5. **Offline resources**: the voice model, the offline search model for knowledge bases and the offline-library engine, all selected, with the sizes. The downloads go on in the background after you move on.
+6. **A few choices**: a folder the model may work with, web search in new chats, and the background network requests.
+7. **What else is here**: links to Telegram, tasks, notes and the local API.
+
+Other providers (OpenAI, Anthropic, local servers) are added as described below.
+
 ## 1. Add a model provider
 
 1. Open **Settings → Model Provider**.
