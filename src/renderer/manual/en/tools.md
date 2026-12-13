@@ -12,12 +12,13 @@ In the chat, what the model did while preparing an answer (thinking, searches, p
 
 | Server | What it gives the model | Off by default? |
 |---|---|---|
+| **Core** | Rebox's own functions: artifacts (pages, diagrams, documents) in a panel next to the chat | on in a new profile |
 | **Files** | read, search and (if you allow) change files in folders you choose; run small scripts on them | on once you add a folder |
 | **Shell** | run commands and Python on your computer | yes |
 | **Docs** | fast ranked search and reading by section in the notes and documents of the Files folders | yes |
 | **Context7** | up-to-date library documentation (a public service) | yes |
 
-Details: [Files](#files), [Shell and Docs](#shell-docs).
+Details: [Core](#core), [Files](#files), [Shell and Docs](#shell-docs).
 
 Without the Files server the model also has **calculate**: exact arithmetic, percentages, dates and statistics in a sandbox with no access to files.
 

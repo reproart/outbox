@@ -13,11 +13,13 @@ import { WelcomeCard } from '@/components/common/WelcomeCard'
 import InputBox from '@/components/InputBox/InputBox'
 import Header from '@/components/layout/Header'
 import Page from '@/components/layout/Page'
+import { ArtifactPanel } from '@/components/session/ArtifactPanel'
 import ThreadHistoryDrawer from '@/components/session/ThreadHistoryDrawer'
 import { useProviders } from '@/hooks/useProviders'
 import { defaultSessionsForCN, defaultSessionsForEN } from '@/packages/initial_data'
 import * as remote from '@/packages/remote'
 import { updateSession as updateSessionStore, useSession } from '@/stores/chatStore'
+import { useArtifactPanel } from '@/stores/artifactPanelStore'
 import { useOpeningSessionDone } from '@/stores/session/openingSession'
 import { lastUsedModelStore } from '@/stores/lastUsedModelStore'
 import * as scrollActions from '@/stores/scrollActions'
@@ -57,6 +59,9 @@ function RouteComponent() {
   )
 
   const messageListRef = useRef<MessageListRef>(null)
+  const panel = useArtifactPanel()
+  const artifacts = currentSession?.artifacts
+  const showArtifacts = panel.open && panel.sessionId === currentSessionId && !!artifacts?.length
 
   // the spinner on this chat's row (set when it was clicked in the list) goes once the chat is drawn
   useOpeningSessionDone(currentSessionId, !!currentSession && currentSession.id === currentSessionId)
@@ -215,40 +220,50 @@ function RouteComponent() {
     <div className="flex flex-col h-full">
       <Header session={currentSession} />
 
-      {/* MessageList 设置 key，确保每个 session 对应新的 MessageList 实例 */}
-      <MessageList ref={messageListRef} key={`message-list${currentSessionId}`} currentSession={currentSession} />
+      <div className="flex flex-1 min-h-0">
+        <div className="flex flex-col flex-1 min-w-0 min-h-0">
+          {/* MessageList 设置 key，确保每个 session 对应新的 MessageList 实例 */}
+          <MessageList ref={messageListRef} key={`message-list${currentSessionId}`} currentSession={currentSession} />
 
-      <Box className="relative">
-        {shouldShowTemplateWelcomeCard && (
-          // absolute — taken out of flow, doesn't affect layout of siblings
-          // bottom: '100%' — positioned right above the parent box's top edge (like a tooltip anchoring upward)
-          <Box className="pointer-events-none absolute left-0 right-0 z-10" style={{ bottom: '100%' }} px="sm" mb="sm">
-            <Box className={widthFull ? 'w-full' : 'max-w-4xl mx-auto'}>
-              <WelcomeCard mode={welcomeCardMode} className="pointer-events-auto w-full" />
-            </Box>
+          <Box className="relative">
+            {shouldShowTemplateWelcomeCard && (
+              // absolute — taken out of flow, doesn't affect layout of siblings
+              // bottom: '100%' — positioned right above the parent box's top edge (like a tooltip anchoring upward)
+              <Box
+                className="pointer-events-none absolute left-0 right-0 z-10"
+                style={{ bottom: '100%' }}
+                px="sm"
+                mb="sm"
+              >
+                <Box className={widthFull ? 'w-full' : 'max-w-4xl mx-auto'}>
+                  <WelcomeCard mode={welcomeCardMode} className="pointer-events-auto w-full" />
+                </Box>
+              </Box>
+            )}
+
+            {/* <ScrollButtons /> */}
+            <ErrorBoundary name="session-inputbox">
+              <InputBox
+                key={`input-box${currentSession.id}`}
+                sessionId={currentSession.id}
+                sessionType={currentSession.type}
+                model={model}
+                onStartNewThread={onStartNewThread}
+                onRollbackThread={onRollbackThread}
+                onSelectModel={onSelectModel}
+                thinkingLevel={currentSession.settings?.thinkingLevel ?? defaultThinkingLevel}
+                onThinkingLevelChange={onThinkingLevelChange}
+                onClickSessionSettings={onClickSessionSettings}
+                generating={!!lastGeneratingMessage}
+                onSubmit={onSubmit}
+                onStopGenerating={onStopGenerating}
+                starter={currentSession.starter}
+              />
+            </ErrorBoundary>
           </Box>
-        )}
-
-        {/* <ScrollButtons /> */}
-        <ErrorBoundary name="session-inputbox">
-          <InputBox
-            key={`input-box${currentSession.id}`}
-            sessionId={currentSession.id}
-            sessionType={currentSession.type}
-            model={model}
-            onStartNewThread={onStartNewThread}
-            onRollbackThread={onRollbackThread}
-            onSelectModel={onSelectModel}
-            thinkingLevel={currentSession.settings?.thinkingLevel ?? defaultThinkingLevel}
-            onThinkingLevelChange={onThinkingLevelChange}
-            onClickSessionSettings={onClickSessionSettings}
-            generating={!!lastGeneratingMessage}
-            onSubmit={onSubmit}
-            onStopGenerating={onStopGenerating}
-            starter={currentSession.starter}
-          />
-        </ErrorBoundary>
-      </Box>
+        </div>
+        {showArtifacts && artifacts && <ArtifactPanel sessionId={currentSession.id} artifacts={artifacts} />}
+      </div>
       <ThreadHistoryDrawer session={currentSession} />
     </div>
   ) : (

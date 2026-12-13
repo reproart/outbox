@@ -2,6 +2,7 @@ import type { Note } from '@shared/notes'
 import type { ScheduledTask } from '@shared/tasks'
 import { createMessage, type Message } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
+import { type Artifact, makeArtifact, withNewVersion } from '@shared/artifacts'
 import type { ReplyDone } from '@/stores/replyEvents'
 import { trimForDebug } from './debug-capture'
 import { createHandlers, type HandlerDeps } from './handlers'
@@ -13,6 +14,7 @@ function setup(
     submitError?: Error
     apiChat?: boolean
     tasks?: ScheduledTask[]
+    artifacts?: Artifact[]
   } = {}
 ) {
   const settingsState: Record<string, unknown> = { chatMemory: undefined, workingRules: false }
@@ -28,6 +30,7 @@ function setup(
     ],
     createChat: async (name) => ({ id: 'new', name: name ?? 'Untitled' }),
     getMessages: async (id) => (id === 'c1' ? (options.chat ?? []) : null),
+    getArtifacts: async (id) => (id === 'c1' ? (options.artifacts ?? []) : null),
     findCopilot: async (q) => (q === 'Analyst' ? ({ id: 'cp1', name: 'Analyst', prompt: 'p' } as never) : undefined),
     makeCopilotCall: (c) => ({ id: c.id, name: c.name, prompt: c.prompt }),
     submit: vi.fn(async (chatId: string, message: Message, generate: boolean) => {
@@ -415,6 +418,32 @@ describe('settings and tasks', () => {
     expect(await t.handle('tasks.run', { taskId: 'busy' })).toMatchObject({ error: { status: 409, code: 'task_busy' } })
     expect(await t.handle('tasks.run', { taskId: 'zzz' })).toMatchObject({
       error: { status: 404, code: 'task_not_found' },
+    })
+  })
+
+  it('lists the artifacts of a chat and gives one with its text and versions', async () => {
+    const made = makeArtifact({ title: 'Page', kind: 'html', content: '<p>1</p>' }, 1, 'a1')
+    if (!made.ok) throw new Error(made.message)
+    const a = withNewVersion(made.value, '<p>2</p>', 2, 'second')
+    const t = setup({ artifacts: [a] })
+    expect(await t.handle('artifacts.list', { chatId: 'c1' })).toMatchObject({
+      ok: true,
+      result: [{ id: 'a1', title: 'Page', kind: 'html', version: 2, versions: 2 }],
+    })
+    const one = await t.handle('artifacts.get', { chatId: 'c1', artifactId: 'a1' })
+    expect(one).toMatchObject({ ok: true, result: { id: 'a1', version: 2, content: '<p>2</p>' } })
+    expect(JSON.stringify(one)).toContain('"note":"second"')
+    expect(await t.handle('artifacts.get', { chatId: 'c1', artifactId: 'a1', version: 1 })).toMatchObject({
+      result: { version: 1, content: '<p>1</p>' },
+    })
+    expect(await t.handle('artifacts.get', { chatId: 'c1', artifactId: 'a1', version: 9 })).toMatchObject({
+      error: { status: 404, code: 'version_not_found' },
+    })
+    expect(await t.handle('artifacts.get', { chatId: 'c1', artifactId: 'zz' })).toMatchObject({
+      error: { status: 404, code: 'artifact_not_found' },
+    })
+    expect(await t.handle('artifacts.list', { chatId: 'nope' })).toMatchObject({
+      error: { status: 404, code: 'chat_not_found' },
     })
   })
 })

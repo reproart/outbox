@@ -73,6 +73,13 @@ const ROUTES: { method: Method; pattern: RegExp; op: LocalApiOp; keys: string[] 
   { method: 'DELETE', pattern: /^\/v1\/notes\/([^/]+)$/, op: 'notes.delete', keys: ['noteId'] },
   { method: 'GET', pattern: /^\/v1\/settings$/, op: 'settings.get', keys: [] },
   { method: 'PUT', pattern: /^\/v1\/settings$/, op: 'settings.set', keys: [] },
+  { method: 'GET', pattern: /^\/v1\/chats\/([^/]+)\/artifacts$/, op: 'artifacts.list', keys: ['chatId'] },
+  {
+    method: 'GET',
+    pattern: /^\/v1\/chats\/([^/]+)\/artifacts\/([^/]+)$/,
+    op: 'artifacts.get',
+    keys: ['chatId', 'artifactId'],
+  },
   { method: 'GET', pattern: /^\/v1\/tasks$/, op: 'tasks.list', keys: [] },
   { method: 'POST', pattern: /^\/v1\/tasks\/([^/]+)\/run$/, op: 'tasks.run', keys: ['taskId'] },
   { method: 'GET', pattern: /^\/v1\/debug\/last-request$/, op: 'debug.lastRequest', keys: [] },

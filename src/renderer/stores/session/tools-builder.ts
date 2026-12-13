@@ -7,6 +7,7 @@ import type { ToolSet } from 'ai'
 import platform from '@/platform'
 import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
+import { ARTIFACT_TOOLS, type ArtifactsAccess, getArtifactsToolSet } from '@/packages/model-calls/toolsets/artifacts'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
 import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
@@ -52,6 +53,8 @@ export interface BuildToolsOptions {
   notes?: () => Promise<Note[]> | Note[]
   /** The copilot the skills are from, named when the user is asked whether a script may run */
   skillsSource?: string
+  /** The Core server's artifacts of this chat; unset: no such tools (Core is off, or nobody could see the result) */
+  artifacts?: ArtifactsAccess
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
   mcpServers?: string[]
   /**
@@ -107,6 +110,7 @@ export async function buildToolsForSession(
     skills,
     skillsSource,
     notes,
+    artifacts,
     readOnlyTools,
   } = options
 
@@ -256,6 +260,13 @@ export async function buildToolsForSession(
     tools = { ...tools, ...fileToolSet.tools }
   }
 
+  // Core: documents shown in a panel next to the chat
+  const artifactsToolSet = toolsOk && artifacts ? getArtifactsToolSet(artifacts) : null
+  if (artifactsToolSet) {
+    instructions += artifactsToolSet.description
+    tools = { ...tools, ...artifactsToolSet.tools }
+  }
+
   // A code tool for exact calculations, unless the Files server's run_script is already here
   if (model.isSupportToolUse() && !Object.keys(tools).some((name) => name.endsWith('run_script'))) {
     const calculateToolSet = getCalculateToolSet()
@@ -276,7 +287,9 @@ export async function buildToolsForSession(
   // The agent works with the same tools but without the conversation (so no chat history tools)
   const agentTools: ToolSet = { ...tools }
   for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
-  const agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
+  for (const name of ARTIFACT_TOOLS) delete agentTools[name]
+  let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
+  if (artifactsToolSet) agentInstructions = agentInstructions.replace(artifactsToolSet.description, '')
   const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)
   if (agentToolSet) {
     instructions += agentToolSet.description

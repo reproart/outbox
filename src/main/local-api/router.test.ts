@@ -60,6 +60,14 @@ describe('matchRoute', () => {
     expect(matchRoute('GET', '/v1/settings')).toMatchObject({ op: 'settings.get', body: false })
     expect(matchRoute('POST', '/v1/tasks/t1/run')).toMatchObject({ op: 'tasks.run', params: { taskId: 't1' } })
     expect(matchRoute('GET', '/v1/tasks')).toMatchObject({ op: 'tasks.list' })
+    expect(matchRoute('GET', '/v1/chats/c1/artifacts')).toMatchObject({
+      op: 'artifacts.list',
+      params: { chatId: 'c1' },
+    })
+    expect(matchRoute('GET', '/v1/chats/c1/artifacts/a1')).toMatchObject({
+      op: 'artifacts.get',
+      params: { chatId: 'c1', artifactId: 'a1' },
+    })
     // a path of a chat has no GET of its own
     expect(matchRoute('GET', '/v1/chats/c1')).toBe('method')
   })

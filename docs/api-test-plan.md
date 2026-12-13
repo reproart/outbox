@@ -1,6 +1,6 @@
 # Rebox test plan for an AI tester, over the local API
 
-An AI agent that has a shell runs this plan against a running Rebox through the [local API](local-api.md): it makes the calls, compares the answers with what the plan says, and reports pass or fail with evidence. The expectations were checked against a real build (v0.1.87) with the scripted model below, so a failure is a finding, not a typo in the plan.
+An AI agent that has a shell runs this plan against a running Rebox through the [local API](local-api.md): it makes the calls, compares the answers with what the plan says, and reports pass or fail with evidence. The expectations were checked against a real build (v0.1.89) with the scripted model below, so a failure is a finding, not a typo in the plan.
 
 **Two layers.**
 
@@ -193,6 +193,27 @@ Start with a chat made through the API (`newchat`); the API may change and delet
 | TK3 | `POST /v1/tasks/{id}/run` for an id that does not exist; and while another run is going | `404` `task_not_found`; `409` `task_busy` |
 | TK4 | the request of the run (`lastreq`) | its user message is marked `scheduled`, and the `tools` have no write or shell tool (as T6) |
 
+## 8c. AR: artifacts (Core)
+
+Core must be on (the default of a new profile; in an old one: hammer menu → Core). The fake model makes the calls: `[[tool:artifact_create:{"title":"Page","kind":"html","content":"<h1>Hi</h1>"}]]`.
+
+| ID | Do | Expect |
+|---|---|---|
+| AR1 | `lastreq` after any message | the tail has a `## Artifacts` section, and the `tools` have `artifact_create`, `artifact_edit`, `artifact_read` with the same descriptions in every request (the cache) |
+| AR2 | `say` the create call above; `GET …/artifacts` | `200`, one artifact `{kind:"html", version:1}`; no `content` in the list |
+| AR3 | `GET …/artifacts/{id}` | `content` is exactly the text sent; `versions` has `[{n:1}]` |
+| AR4 | `say` `[[tool:artifact_edit:{"id":"<id>","edits":[{"old_text":"Hi","new_text":"Hello"}],"note":"greeting"}]]`; get again | `version:2`, the content has `<h1>Hello</h1>`; `versions` has the note `greeting`; `?version=1` still gives `<h1>Hi</h1>` |
+| AR5 | edit with an `old_text` that is not in the text; then one that occurs twice | the reply shows `error` naming the reason ("not found" / "more than once"); the version number does not change |
+| AR6 | `say` `[[tool:artifact_read:{}]]` | the reply is the list; with `{"id":"<id>"}` it holds the content |
+| AR7 | `GET …/artifacts/zz`; `GET …/artifacts/{id}?version=99`; `GET /v1/chats/zz/artifacts` | `404` `artifact_not_found`; `404` `version_not_found`; `404` `chat_not_found` |
+| AR8 | create 31 artifacts in a chat (a loop; at most 20 answers a minute are allowed, so wait and retry on `429`) | the 31st call's result has an `error` that says the chat already has 30; the list still has 30 |
+| AR9 | turn Core off (hammer menu, or take `core` out of the enabled built-in servers), `say`, `lastreq` | no `## Artifacts` section and no `artifact_*` tools; the artifacts already made are still listed |
+| AR10 | a message with `"copilot"` whose profile leaves Core out | no `artifact_*` tools |
+| AR11 | `say` a create with `"kind":"pdf"` | the reply text begins `Invalid input for tool artifact_create`; nothing is added |
+| AR12 | `DELETE` the chat | its artifacts go with it (`GET …/artifacts` → `404`) |
+
+The panel itself (it opens on a new artifact, hides with its cross, opens again from the header, shows an older version) is a window matter: check it by hand or with the browser protocol, see section 10.
+
 ## 9. B: behaviour with a real model (L2)
 
 Needs a real provider as the default model (set it by hand; weak models are the interesting ones) and the Files folder set to `eval/fixtures` as in `eval/README.md`. For each case of `eval/cases.json`:
@@ -212,6 +233,7 @@ Pass criteria: every case passes, or the result is the same as the previous run 
 | Making a task and its schedule, a missed run | tasks can be listed and run, not made | `POST /v1/tasks`, `PATCH`, `DELETE` |
 | Telegram, voice, the welcome setup, the window (marks like *Memory: N*, the folder card) | not chats or notes | the window itself: use the browser protocol (`--remote-debugging-port`) for these, as in the manual checks |
 | Web search, the expert, the agent | need a provider or a model that obeys | a fake search server and scripted `delegate_task` calls |
+| The artifact panel (open, hide, versions, the sandbox of an html page) | it is part of the window | the browser protocol (`--remote-debugging-port`): the panel has `data-testid="artifact-panel"` |
 | Knowledge bases, copilots, skills | not in the API | endpoints to list and attach them |
 
 ## 11. Report

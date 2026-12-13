@@ -91,7 +91,7 @@ export default function Header(props: { session: Session }) {
           )}
         </Flex>
 
-        <Toolbar sessionId={currentSession.id} />
+        <Toolbar sessionId={currentSession.id} artifactCount={currentSession.artifacts?.length ?? 0} />
 
         <WindowControls className="-mr-4 ml-2" />
       </Flex>

@@ -1524,5 +1524,14 @@
   "Saved to notes": "Saved to notes",
   "Save to notes": "Save to notes",
   "Let the model search my notes": "Let the model search my notes",
-  "The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default.": "The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default."
+  "The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default.": "The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default.",
+  "Versions": "Versions",
+  "Reload": "Reload",
+  "Full screen": "Full screen",
+  "Hide": "Hide",
+  "An earlier version; the newest is v{{n}}.": "An earlier version; the newest is v{{n}}.",
+  "Artifacts": "Artifacts",
+  "Changed": "Changed",
+  "Made": "Made",
+  "Functions of Rebox itself for the model: documents (artifacts) shown in a panel next to the chat.": "Functions of Rebox itself for the model: documents (artifacts) shown in a panel next to the chat."
 }

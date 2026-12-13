@@ -6,12 +6,18 @@ import { addSharedFolder } from '@/packages/mcp/files'
 import type { MCPServerConfig, MCPServerStatus } from '@/packages/mcp/types'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { trackEvent } from '@/utils/track'
+import { CORE_SERVER_ID } from '../../shared/artifacts'
 import { DOCS_SERVER_ID } from '../../shared/mcp-docs'
 import { FILES_SERVER_ID } from '../../shared/mcp-files'
 
 export function useMCPServerStatus(id: string) {
   const [status, setStatus] = useState<MCPServerStatus | null>(null)
   useEffect(() => {
+    // Core has no process: it is there as long as it is on
+    if (id === CORE_SERVER_ID) {
+      setStatus({ state: 'running' })
+      return
+    }
     return mcpController.subscribeToServerStatus(id, setStatus)
   }, [id])
   return status

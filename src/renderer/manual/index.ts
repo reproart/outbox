@@ -7,6 +7,7 @@ import knowledgeEn from './en/knowledge.md?raw'
 import privacyEn from './en/privacy.md?raw'
 import shellDocsEn from './en/shell-docs.md?raw'
 import startEn from './en/start.md?raw'
+import coreEn from './en/core.md?raw'
 import localApiEn from './en/local-api.md?raw'
 import tasksEn from './en/tasks.md?raw'
 import telegramEn from './en/telegram.md?raw'
@@ -23,6 +24,7 @@ import knowledgeRu from './ru/knowledge.md?raw'
 import privacyRu from './ru/privacy.md?raw'
 import shellDocsRu from './ru/shell-docs.md?raw'
 import startRu from './ru/start.md?raw'
+import coreRu from './ru/core.md?raw'
 import localApiRu from './ru/local-api.md?raw'
 import tasksRu from './ru/tasks.md?raw'
 import telegramRu from './ru/telegram.md?raw'
@@ -54,6 +56,7 @@ export const MANUAL: ManualPage[] = [
     text: { en: attachmentsEn, ru: attachmentsRu },
   },
   { id: 'tools', title: { en: 'Tools', ru: 'Инструменты' }, text: { en: toolsEn, ru: toolsRu } },
+  { id: 'core', title: { en: 'Core and artifacts', ru: 'Core и артефакты' }, text: { en: coreEn, ru: coreRu } },
   { id: 'files', title: { en: 'Files', ru: 'Файлы' }, text: { en: filesEn, ru: filesRu } },
   {
     id: 'shell-docs',

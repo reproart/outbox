@@ -19,6 +19,7 @@ import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { mergeSkills } from '@shared/skills'
 import { getNotes } from '@/hooks/useNotes'
+import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
@@ -258,6 +259,11 @@ export async function orchestrateGeneration(
       skills: mergeSkills(session.skills, copilotCall?.skills),
       // the user's notes, when they allowed the model to search them
       notes: globalSettings.notesForModel === true ? getNotes : undefined,
+      // Core: artifacts, shown in a panel (nobody sees one in Telegram)
+      artifacts:
+        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) && !answeredUserMessage?.telegram
+          ? artifactsAccessFor(session.id)
+          : undefined,
       skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
       readOnlyTools:
         answeredUserMessage?.telegram?.restricted === true ||

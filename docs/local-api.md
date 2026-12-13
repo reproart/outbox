@@ -61,7 +61,7 @@ Every error has the same shape, and an HTTP status that says what to do:
 | 401 | `unauthorized` | no token, or a wrong one |
 | 403 | `origin_not_allowed`, `host_not_allowed` | the request came from a web page, or for another host |
 | 403 | `not_api_message`, `not_created_by_api` | the API may change or answer again only messages it sent, and delete only the chats and notes it made |
-| 404 | `not_found`, `chat_not_found`, `message_not_found`, `note_not_found`, `task_not_found`, `copilot_not_found`, `debug_off` | no such endpoint, chat, message, note, task, copilot; or the debug endpoint is off |
+| 404 | `not_found`, `chat_not_found`, `message_not_found`, `note_not_found`, `artifact_not_found`, `version_not_found`, `task_not_found`, `copilot_not_found`, `debug_off` | no such endpoint, chat, message, note, artifact, version, task, copilot; or the debug endpoint is off |
 | 405 | `method_not_allowed` | wrong method for the endpoint |
 | 409 | `chat_busy`, `task_busy` | an answer is being given in that chat; another task is running |
 | 413 | `too_large` | the body is larger than 1 MB |
@@ -227,6 +227,17 @@ The scheduled tasks (see the manual), and **run one now**, as the button does (i
 ```
 
 `POST …/run` waits for the run and returns `{ "id", "lastRun" }`; `409` `task_busy` when another task is running or the chat of the task is in use. A task run through the API still goes without Shell and without changing files, and still sends its answer to Telegram if it is set to.
+
+### `GET /v1/chats/{id}/artifacts`, `GET /v1/chats/{id}/artifacts/{artifactId}?version=`
+
+The artifacts the model made in a chat with its Core tools (see the manual, "Core and artifacts"). The list has no text:
+
+```json
+[{ "id": "5076d187", "title": "Demo page", "kind": "html", "version": 2, "versions": 2, "chars": 202,
+   "createdAt": 1797141949201, "updatedAt": 1797141949300 }]
+```
+
+One artifact adds its `content` (the newest version, or `version=N`) and the list of versions, `[{ "n": 1, "createdAt": …, "note": "…" }]`. `kind` is `html`, `svg`, `markdown` or `mermaid`; only the last 20 versions are kept. Reading only: artifacts are made and changed by the model, in a chat where Core is on (a message sent through the API can ask for one like any other).
 
 ### `GET /v1/debug/last-request?count=1`
 

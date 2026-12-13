@@ -6,6 +6,7 @@ import {
   IconDeviceFloppy,
   IconDots,
   IconHistory,
+  IconLayoutSidebarRight,
   IconSearch,
   IconTrash,
   IconViewportNarrow,
@@ -19,6 +20,7 @@ import { router } from '@/router'
 import * as atoms from '@/stores/atoms'
 import { deleteSession, getSession } from '@/stores/chatStore'
 import { clear as clearSession } from '@/stores/sessionActions'
+import { artifactPanelStore, useArtifactPanel } from '@/stores/artifactPanelStore'
 import { useUIStore } from '@/stores/uiStore'
 import ActionMenu from '../ActionMenu'
 import { ScalableIcon } from '../common/ScalableIcon'
@@ -33,7 +35,7 @@ const ICON_STROKE = 1.5
  * 顶部标题工具栏（右侧）
  * @returns
  */
-export default function Toolbar({ sessionId }: { sessionId: string }) {
+export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: string; artifactCount?: number }) {
   const { t } = useTranslation()
   const isSmallScreen = useIsSmallScreen()
   const isLargeScreen = useIsLargeScreen()
@@ -41,6 +43,8 @@ export default function Toolbar({ sessionId }: { sessionId: string }) {
   const setOpenSearchDialog = useUIStore((s) => s.setOpenSearchDialog)
   const setThreadHistoryDrawerOpen = useSetAtom(atoms.showThreadHistoryDrawerAtom)
   const widthFull = useUIStore((s) => s.widthFull)
+  const panel = useArtifactPanel()
+  const artifactsOpen = panel.open && panel.sessionId === sessionId
   const setWidthFull = useUIStore((s) => s.setWidthFull)
 
   const handleExportAndSave = () => {
@@ -72,6 +76,22 @@ export default function Toolbar({ sessionId }: { sessionId: string }) {
           <ScalableIcon icon={IconSearch} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
         </ActionIcon>
       </Tooltip>
+
+      {/* only in a chat that has artifacts, so the bar stays as it was otherwise */}
+      {artifactCount > 0 && (
+        <Tooltip label={artifactsOpen ? t('Hide') : t('Artifacts')} withArrow>
+          <ActionIcon
+            variant="subtle"
+            size={ICON_BOX}
+            color="chatbox-tertiary"
+            onClick={() =>
+              artifactsOpen ? artifactPanelStore.getState().hide() : artifactPanelStore.getState().show(sessionId, null)
+            }
+          >
+            <ScalableIcon icon={IconLayoutSidebarRight} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
+          </ActionIcon>
+        </Tooltip>
+      )}
 
       {isLargeScreen && (
         <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary" onClick={() => setWidthFull(!widthFull)}>

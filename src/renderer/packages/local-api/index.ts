@@ -54,6 +54,10 @@ export async function initLocalApi() {
       const session = await chatStore.getSession(chatId)
       return session && session.type !== 'picture' ? (session.messages ?? []) : null
     },
+    getArtifacts: async (chatId) => {
+      const session = await chatStore.getSession(chatId)
+      return session && session.type !== 'picture' ? (session.artifacts ?? []) : null
+    },
     findCopilot: async (idOrName) => {
       const list = await copilots()
       const wanted = idOrName.trim().toLowerCase()

@@ -151,7 +151,8 @@ export function settings(): Settings {
     },
     mcp: {
       servers: [],
-      enabledBuiltinServers: [],
+      // Rebox: Core (artifacts) is on in a new profile; the others need a folder or a decision first
+      enabledBuiltinServers: ['core'],
     },
   }
 }

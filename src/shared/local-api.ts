@@ -44,6 +44,8 @@ export type LocalApiOp =
   | 'notes.delete'
   | 'settings.get'
   | 'settings.set'
+  | 'artifacts.list'
+  | 'artifacts.get'
   | 'tasks.list'
   | 'tasks.run'
   | 'debug.lastRequest'

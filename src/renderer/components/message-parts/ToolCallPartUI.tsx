@@ -3,12 +3,19 @@ import type { FilesUndoInfo } from '@shared/mcp-files'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
-import { IconBulb, IconCopy } from '@tabler/icons-react'
+import { useParams } from '@tanstack/react-router'
+import { IconBulb, IconCopy, IconLayoutSidebarRight } from '@tabler/icons-react'
 import { type FC, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { formatElapsedTime, useThinkingTimer } from '@/hooks/useThinkingTimer'
+import {
+  ARTIFACT_CREATE_TOOL,
+  ARTIFACT_EDIT_TOOL,
+  type ArtifactCardUi,
+} from '@/packages/model-calls/toolsets/artifacts'
+import { artifactPanelStore } from '@/stores/artifactPanelStore'
 import { getToolName } from '@/packages/tools'
 import type { SearchResultItem } from '@/packages/web-search'
 import { AgentTaskUI, ExpertUI, SecondPassUI } from './AgentToolCallUI'
@@ -266,7 +273,41 @@ const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
 
 // ─── Entry Point ────────────────────────────────────────────────────
 
+/** Core's artifact tools: a line with the title that opens the panel */
+const ArtifactCardUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
+  const { t } = useTranslation()
+  const { sessionId } = useParams({ strict: false }) as { sessionId?: string }
+  const ui = (part.result as Record<string, unknown> | undefined)?.[TOOL_RESULT_UI_KEY] as ArtifactCardUi | undefined
+  if (!ui) return <GeneralToolCallUI part={part} />
+  const { artifact } = ui
+  const edited = part.toolName === ARTIFACT_EDIT_TOOL
+  return (
+    <QuietRow
+      label={`${edited ? t('Changed') : t('Made')}: ${artifact.title} · v${artifact.version}`}
+      status="done"
+      expanded={false}
+      actions={
+        <ActionIcon
+          variant="subtle"
+          size="xs"
+          c="chatbox-gray"
+          aria-label={t('Open')}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (sessionId) artifactPanelStore.getState().show(sessionId, artifact.id)
+          }}
+        >
+          <ScalableIcon icon={IconLayoutSidebarRight} size={14} />
+        </ActionIcon>
+      }
+    />
+  )
+}
+
 export const ToolCallPartUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
+  if (part.toolName === ARTIFACT_CREATE_TOOL || part.toolName === ARTIFACT_EDIT_TOOL) {
+    return <ArtifactCardUI part={part} />
+  }
   if (part.toolName === 'web_search') {
     return <WebSearchGroupUI parts={[part]} />
   }

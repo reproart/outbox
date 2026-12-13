@@ -1,3 +1,4 @@
+import { CORE_SERVER_ID } from '@shared/artifacts'
 import type { Settings } from '@shared/types'
 import i18n from '@/i18n'
 import platform from '@/platform'
@@ -12,6 +13,8 @@ export interface BuildinMCPServerConfig {
   description: string
   /** remote servers; absent for servers that run inside Rebox */
   url?: string
+  /** tools that Rebox itself gives the model (no process, no connection): only switched on or off */
+  internal?: boolean
 }
 
 type FileAccess = NonNullable<Settings['mcp']['fileAccess']>
@@ -22,6 +25,14 @@ export const DEFAULT_FILE_ACCESS: FileAccess = { folders: [], allowWrite: true }
 // Only servers with their own public endpoints are kept; add others as custom MCP servers.
 // "Files" runs inside the desktop app (src/main/mcp/files-server.ts).
 export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
+  {
+    id: CORE_SERVER_ID,
+    name: 'Core',
+    description: i18n.t(
+      'Functions of Rebox itself for the model: documents (artifacts) shown in a panel next to the chat.'
+    ),
+    internal: true,
+  },
   ...(platform.type === 'desktop'
     ? [
         {
@@ -55,7 +66,7 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
 
 export function getBuiltinServerConfig(id: string, mcp?: Pick<Settings['mcp'], 'fileAccess'>): MCPServerConfig | null {
   const config = BUILTIN_MCP_SERVERS.find((s) => s.id === id)
-  if (!config) {
+  if (!config || config.internal) {
     return null
   }
   if (id === FILES_SERVER_ID) {

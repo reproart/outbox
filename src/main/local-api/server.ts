@@ -70,6 +70,8 @@ const SCHEMAS: Record<LocalApiOp, z.ZodType<Record<string, unknown>>> = {
   'settings.get': z.object({}).passthrough(),
   // the keys and values are checked by cleanApiSettings, which says what is wrong in words
   'settings.set': z.record(z.string(), z.unknown()),
+  'artifacts.list': z.object({}).passthrough(),
+  'artifacts.get': z.object({ version: z.coerce.number().int().min(1).optional() }).passthrough(),
   'tasks.list': z.object({}).passthrough(),
   'tasks.run': z.object({}).passthrough(),
   'notes.list': z.object({

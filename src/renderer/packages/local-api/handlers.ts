@@ -1,3 +1,4 @@
+import { type Artifact, artifactSummary, currentVersion } from '@shared/artifacts'
 import { hasAllTags, normalizeTag } from '@shared/tags'
 import { type Note, searchNotes } from '@shared/notes'
 import { cleanApiSettings, type LocalApiFailure, type LocalApiOp } from '@shared/local-api'
@@ -17,6 +18,8 @@ export interface HandlerDeps {
   /** a new chat; the API marks it as its own, which is what lets the API delete it later */
   createChat(name?: string): Promise<{ id: string; name: string }>
   getMessages(chatId: string): Promise<Message[] | null>
+  /** the artifacts of the chat (Core), null when there is no such chat */
+  getArtifacts(chatId: string): Promise<Artifact[] | null>
   findCopilot(idOrName: string): Promise<CopilotDetail | undefined>
   makeCopilotCall(copilot: CopilotDetail): NonNullable<Message['copilotCall']>
   /** inserts the message and, when asked, makes the answer; resolves when that is over */
@@ -247,6 +250,32 @@ export function createHandlers(deps: HandlerDeps) {
         if (!messages) return fail(404, 'chat_not_found', NO_CHAT)
         const shown = messages.filter((m) => m.role !== 'system')
         return ok(shown.slice(-Number(params.limit ?? 50)).map(describeMessage))
+      }
+      case 'artifacts.list': {
+        const list = await deps.getArtifacts(String(params.chatId))
+        if (!list) return fail(404, 'chat_not_found', NO_CHAT)
+        return ok(list.map((a) => ({ ...artifactSummary(a), versions: a.versions.length, createdAt: a.createdAt })))
+      }
+      case 'artifacts.get': {
+        const list = await deps.getArtifacts(String(params.chatId))
+        if (!list) return fail(404, 'chat_not_found', NO_CHAT)
+        const found = list.find((a) => a.id === String(params.artifactId))
+        if (!found) return fail(404, 'artifact_not_found', 'No such artifact in this chat.')
+        const wanted =
+          params.version === undefined
+            ? currentVersion(found)
+            : found.versions.find((v) => v.n === Number(params.version))
+        if (!wanted) return fail(404, 'version_not_found', 'No such version (older ones are dropped past 20).')
+        return ok({
+          ...artifactSummary(found),
+          version: wanted.n,
+          content: wanted.content,
+          versions: found.versions.map((v) => ({
+            n: v.n,
+            createdAt: v.createdAt,
+            ...(v.note ? { note: v.note } : {}),
+          })),
+        })
       }
       case 'messages.post':
         return postMessage(params)
