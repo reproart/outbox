@@ -25,6 +25,7 @@ import { RouteComponent as SettingsDocumentParserRouteComponent } from '@/routes
 import { RouteComponent as SettingsGeneralRouteComponent } from '@/routes/settings/general'
 import { RouteComponent as SettingsHotkeysRouteComponent } from '@/routes/settings/hotkeys'
 import { RouteComponent as SettingsIndexRouteComponent } from '@/routes/settings/index'
+import { RouteComponent as SettingsLocalApiRouteComponent } from '@/routes/settings/local-api'
 import { RouteComponent as SettingsMcpRouteComponent } from '@/routes/settings/mcp'
 import { RouteComponent as SettingsProviderProviderIdRouteComponent } from '@/routes/settings/provider/$providerId'
 import { RouteComponent as SettingsProviderIndexRouteComponent } from '@/routes/settings/provider/index'
@@ -186,6 +187,12 @@ const SettingsTelegramRoute = createRoute({
   getParentRoute: () => RootRoute,
 })
 
+const SettingsLocalApiRoute = createRoute({
+  component: SettingsLocalApiRouteComponent,
+  path: '/settings/local-api',
+  getParentRoute: () => RootRoute,
+})
+
 const SettingsVoiceRoute = createRoute({
   component: SettingsVoiceRouteComponent,
   path: '/settings/voice',
@@ -234,6 +241,7 @@ const routeTree = RootRoute.addChildren([
   SettingsDocumentParserRoute,
   SettingsTelegramRoute,
   SettingsVoiceRoute,
+  SettingsLocalApiRoute,
   SettingsHotkeysRoute,
   SettingsDefaultModelsRoute,
   SettingsProviderRouteRoute,

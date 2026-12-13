@@ -269,6 +269,15 @@ const _Message: FC<Props> = (props) => {
     })
   }
 
+  if (msg.role === 'user' && msg.api) {
+    tips.unshift({
+      label: msg.api.client ? `API: ${msg.api.client}` : 'API',
+      tooltip: (msg.api.restricted
+        ? t('Sent through the local API. The answer ran without Shell and without changing files.')
+        : t('Sent through the local API.')) as string,
+    })
+  }
+
   if (msg.role === 'user' && msg.scheduled) {
     tips.unshift({
       label: msg.scheduled.taskName,

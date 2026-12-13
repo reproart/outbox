@@ -290,6 +290,8 @@ export const MessageSchema = z.object({
   secondPass: z.boolean().optional(),
   // Rebox: on a user message, it came from the linked Telegram account (see shared/telegram.ts); `restricted`: the answer runs without Shell and file changes
   telegram: z.object({ restricted: z.boolean(), prompt: z.string().optional() }).optional(),
+  // Rebox: on a user message, it came through the local API (see shared/local-api.ts); `restricted`: the answer runs without Shell and file changes
+  api: z.object({ restricted: z.boolean(), client: z.string().optional() }).optional(),
   // Rebox: on a user message, it was sent by a scheduled task (see shared/tasks.ts); `restricted` as for Telegram
   scheduled: z
     .object({ taskId: z.string(), taskName: z.string(), restricted: z.boolean(), prompt: z.string().optional() })

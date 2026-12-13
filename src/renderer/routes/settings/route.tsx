@@ -4,6 +4,7 @@ import {
   IconBook,
   IconBox,
   IconBrandTelegram,
+  IconPlugConnected,
   IconMicrophone,
   IconCategory,
   IconChevronLeft,
@@ -78,6 +79,11 @@ const ITEMS = [
           key: 'telegram',
           label: 'Telegram',
           icon: <IconBrandTelegram className="w-full h-full" />,
+        },
+        {
+          key: 'local-api',
+          label: 'Local API',
+          icon: <IconPlugConnected className="w-full h-full" />,
         },
         {
           key: 'voice',

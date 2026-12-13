@@ -24,6 +24,8 @@ import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
 import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
 import { formatRecall, recallAccess } from '@shared/recall'
+import { captureRequest } from '@/packages/local-api/debug-capture'
+import { describeToolsForDebug } from '@/packages/local-api/describe-tools'
 import { appRecallDeps, findRecall } from '@/packages/recall'
 import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
 import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
@@ -258,7 +260,9 @@ export async function orchestrateGeneration(
       notes: globalSettings.notesForModel === true ? getNotes : undefined,
       skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
       readOnlyTools:
-        answeredUserMessage?.telegram?.restricted === true || answeredUserMessage?.scheduled?.restricted === true,
+        answeredUserMessage?.telegram?.restricted === true ||
+        answeredUserMessage?.scheduled?.restricted === true ||
+        answeredUserMessage?.api?.restricted === true,
     })
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),
@@ -329,6 +333,17 @@ export async function orchestrateGeneration(
       preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
       toolResults,
     })
+
+    // what really goes to the model, for the debug endpoint of the local API (nothing is built unless it is on)
+    captureRequest(() => ({
+      at: Date.now(),
+      chatId: sessionId,
+      provider: settings.provider,
+      model: settings.modelId,
+      messages: coreMessages,
+      tools: describeToolsForDebug(tools),
+      tail: tailBlock,
+    }))
 
     targetMsg = {
       ...targetMsg,

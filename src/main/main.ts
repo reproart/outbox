@@ -48,6 +48,7 @@ import {
   settingsSecrets,
   store,
 } from './store-node'
+import { initLocalApi } from './local-api'
 import { initTelegram } from './telegram'
 import { isAppMicrophoneRequest, isAppNavigation, isOpenableLink } from './util'
 import * as windowState from './window_state'
@@ -585,6 +586,7 @@ if (!gotTheLock) {
       setOcrCacheDir(path.join(app.getPath('userData'), 'ocr-cache'))
       await createWindow()
       telegramConnector = initTelegram(() => mainWindow)
+      initLocalApi(() => mainWindow)
       await initializeSessionAttachmentRagAfterAppReady()
       ensureTray()
       // Remove this if your app does not use auto updates

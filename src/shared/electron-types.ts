@@ -33,6 +33,7 @@ export interface FileParseProgress {
   total: number
 }
 
+import type { BridgeRequest, LocalApiStatus } from './local-api'
 import type { TelegramIncoming, TelegramStatus } from './telegram'
 
 export interface ElectronIPC {
@@ -51,6 +52,10 @@ export interface ElectronIPC {
   /** Telegram: a message from the linked account, to run in its chat */
   onTelegramIncoming: (callback: (data: TelegramIncoming) => void) => () => void
   onTelegramStatus: (callback: (data: TelegramStatus) => void) => () => void
+
+  /** Local API: a request for the window to answer, and the state of the server */
+  onLocalApiRequest: (callback: (data: BridgeRequest) => void) => () => void
+  onLocalApiStatus: (callback: (data: LocalApiStatus) => void) => () => void
 
   // Auto-updater events
   onUpdaterChecking: (callback: () => void) => () => void

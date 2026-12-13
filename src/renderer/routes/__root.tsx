@@ -160,6 +160,9 @@ function Root() {
         .then((m) => m.initTaskScheduler())
         .catch((err) => console.error('task scheduler', err))
 
+      // Rebox: the local API answers from here (desktop only; the server is off unless the user switched it on)
+      void import('@/packages/local-api').then((m) => m.initLocalApi()).catch((err) => console.error('local api', err))
+
       const remoteConfig = await remote
         .getRemoteConfig('setting_chatboxai_first')
         .catch(() => ({ setting_chatboxai_first: false }) as RemoteConfig)

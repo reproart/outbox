@@ -67,6 +67,10 @@ const electronHandler: ElectronIPC = {
   onTelegramIncoming: createListener('telegram:incoming'),
   onTelegramStatus: createListener('telegram:status-changed'),
 
+  // Local API: a request for the window to answer, and the state of the server
+  onLocalApiRequest: createListener('local-api:request'),
+  onLocalApiStatus: createListener('local-api:status-changed'),
+
   // Auto-updater events
   onUpdaterChecking: createListener('updater:checking'),
   onUpdaterAvailable: createListener('updater:available'),

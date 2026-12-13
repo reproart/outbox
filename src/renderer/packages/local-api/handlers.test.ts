@@ -1,0 +1,227 @@
+import type { Note } from '@shared/notes'
+import { createMessage, type Message } from '@shared/types'
+import { describe, expect, it, vi } from 'vitest'
+import type { ReplyDone } from '@/stores/replyEvents'
+import { trimForDebug } from './debug-capture'
+import { createHandlers, type HandlerDeps } from './handlers'
+
+function setup(
+  options: { chat?: Message[] | null; reply?: (m: Message) => ReplyDone | null; submitError?: Error } = {}
+) {
+  const listeners = new Set<(r: ReplyDone) => void>()
+  const submitted: { chatId: string; message: Message; generate: boolean }[] = []
+  const notes: Note[] = []
+  const deps: HandlerDeps = {
+    appVersion: '1.2.3',
+    listChats: async () => [
+      { id: 'c1', name: 'Work', type: 'chat' },
+      { id: 'p1', name: 'Pictures', type: 'picture' },
+      { id: 'h1', name: 'Hidden', hidden: true },
+    ],
+    createChat: async (name) => ({ id: 'new', name: name ?? 'Untitled' }),
+    getMessages: async (id) => (id === 'c1' ? (options.chat ?? []) : null),
+    findCopilot: async (q) => (q === 'Analyst' ? ({ id: 'cp1', name: 'Analyst', prompt: 'p' } as never) : undefined),
+    makeCopilotCall: (c) => ({ id: c.id, name: c.name, prompt: c.prompt }),
+    submit: vi.fn(async (chatId: string, message: Message, generate: boolean) => {
+      submitted.push({ chatId, message, generate })
+      if (options.submitError) throw options.submitError
+      const reply = generate ? options.reply?.(message) : null
+      if (reply) setTimeout(() => [...listeners].forEach((l) => l(reply)), 0)
+    }),
+    onReplyDone: (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    abort: vi.fn(async () => {}),
+    addNote: async (text, chat) => {
+      const n: Note = {
+        id: `n${notes.length + 1}`,
+        text,
+        createdAt: 1000,
+        ...(chat ? { source: { sessionId: '', sessionName: chat } } : {}),
+      }
+      notes.push(n)
+      return n
+    },
+    getNotes: async () => notes,
+    lastRequests: (n) => [{ count: n }],
+    now: () => 1000,
+  }
+  return { handle: createHandlers(deps), deps, submitted, listeners, notes }
+}
+
+const answered =
+  (text: string) =>
+  (m: Message): ReplyDone => ({
+    sessionId: 'c1',
+    userMessage: m,
+    message: { ...createMessage('assistant', text), model: 'fake' },
+    status: 'done',
+  })
+
+describe('chats', () => {
+  it('lists chats without picture and hidden ones, and makes a new one', async () => {
+    const { handle } = setup()
+    expect(await handle('chats.list', { limit: 100 })).toEqual({
+      ok: true,
+      result: [{ id: 'c1', name: 'Work', starred: false }],
+    })
+    expect(await handle('chats.create', { name: ' Test ' })).toEqual({ ok: true, result: { id: 'new', name: 'Test' } })
+    expect(await handle('status', {})).toMatchObject({ ok: true, result: { app: 'rebox', version: '1.2.3', chats: 1 } })
+  })
+
+  it('shows the messages of a chat without the system prompt, with where each came from', async () => {
+    const user = { ...createMessage('user', 'hi'), api: { restricted: true, client: 'x' } }
+    const { handle } = setup({
+      chat: [createMessage('system', 'sys'), user, createMessage('assistant', '<think>hmm</think>Hello')],
+    })
+    const res = await handle('messages.list', { chatId: 'c1', limit: 50 })
+    expect(res).toMatchObject({ ok: true })
+    const list = (res as { result: { role: string; text: string; origin?: string }[] }).result
+    expect(list.map((m) => [m.role, m.text, m.origin])).toEqual([
+      ['user', 'hi', 'api'],
+      ['assistant', 'Hello', undefined],
+    ])
+    expect(await handle('messages.list', { chatId: 'nope' })).toMatchObject({
+      ok: false,
+      error: { status: 404, code: 'chat_not_found' },
+    })
+  })
+})
+
+describe('posting a message', () => {
+  it('marks the message as from the API and restricted, and waits for the answer when asked', async () => {
+    const { handle, submitted } = setup({ reply: answered('The answer') })
+    const res = await handle('messages.post', {
+      chatId: 'c1',
+      text: 'Question',
+      generate: true,
+      wait: true,
+      timeoutSeconds: 5,
+      client: 'script',
+    })
+    expect(submitted[0].message.api).toEqual({ restricted: true, client: 'script' })
+    expect(submitted[0].generate).toBe(true)
+    expect(res).toMatchObject({
+      ok: true,
+      result: { chatId: 'c1', status: 'done', reply: { text: 'The answer', model: 'fake' } },
+    })
+  })
+
+  it('only puts a message into the chat when no answer is asked for', async () => {
+    const { handle, submitted } = setup()
+    const res = await handle('messages.post', { chatId: 'c1', text: 'Note to the chat', generate: false })
+    expect(submitted[0].generate).toBe(false)
+    expect(res).toMatchObject({ ok: true, result: { chatId: 'c1' } })
+  })
+
+  it('accepts a message and lets the answer come later, without waiting', async () => {
+    const { handle } = setup({ reply: answered('later') })
+    const res = await handle('messages.post', {
+      chatId: 'c1',
+      text: 'q',
+      generate: true,
+      wait: false,
+      timeoutSeconds: 5,
+    })
+    expect(res).toMatchObject({ ok: true, result: { status: 'accepted' } })
+  })
+
+  it('refuses a chat that is not there, a chat that is busy, and a copilot that does not exist', async () => {
+    const busy = { ...createMessage('assistant', ''), generating: true }
+    const { handle, submitted } = setup({ chat: [busy] })
+    expect(
+      await handle('messages.post', { chatId: 'zzz', text: 'q', generate: true, timeoutSeconds: 5 })
+    ).toMatchObject({ error: { status: 404 } })
+    expect(await handle('messages.post', { chatId: 'c1', text: 'q', generate: true, timeoutSeconds: 5 })).toMatchObject(
+      { error: { status: 409, code: 'chat_busy' } }
+    )
+    // a message that asks for no answer can go into a busy chat
+    expect(await handle('messages.post', { chatId: 'c1', text: 'q', generate: false })).toMatchObject({ ok: true })
+    const free = setup()
+    expect(
+      await free.handle('messages.post', { chatId: 'c1', text: 'q', generate: false, copilot: 'Ghost' })
+    ).toMatchObject({ error: { code: 'copilot_not_found' } })
+    expect(free.submitted).toEqual([])
+    expect(submitted).toHaveLength(1)
+  })
+
+  it('puts a copilot, found by name, on the message', async () => {
+    const { handle, submitted } = setup({ reply: answered('x') })
+    await handle('messages.post', {
+      chatId: 'c1',
+      text: 'q',
+      generate: true,
+      wait: true,
+      timeoutSeconds: 5,
+      copilot: 'Analyst',
+    })
+    expect(submitted[0].message.copilotCall).toMatchObject({ name: 'Analyst' })
+  })
+
+  it('stops an answer that takes longer than the wait, and tells a failure to start', async () => {
+    const slow = setup()
+    const res = await slow.handle('messages.post', {
+      chatId: 'c1',
+      text: 'q',
+      generate: true,
+      wait: true,
+      timeoutSeconds: 0.05,
+    })
+    expect(res).toMatchObject({ ok: false, error: { status: 504, code: 'timeout' } })
+    expect(slow.deps.abort).toHaveBeenCalledWith('c1')
+    expect(slow.listeners.size).toBe(0)
+    const broken = setup({ submitError: new Error('No model is set') })
+    expect(
+      await broken.handle('messages.post', { chatId: 'c1', text: 'q', generate: true, wait: true, timeoutSeconds: 5 })
+    ).toMatchObject({ error: { status: 500, message: 'No model is set' } })
+    expect(
+      await setup({ submitError: new Error('No model is set') }).handle('messages.post', {
+        chatId: 'c1',
+        text: 'q',
+        generate: true,
+        wait: false,
+        timeoutSeconds: 5,
+      })
+    ).toMatchObject({ error: { code: 'generation_failed' } })
+  })
+})
+
+describe('notes and the debug endpoint', () => {
+  it('adds a note, and finds notes by words and by tag', async () => {
+    const { handle } = setup()
+    expect(await handle('notes.add', { text: 'Hetzner contract #work', chat: 'Hosting' })).toMatchObject({
+      ok: true,
+      result: { id: 'n1' },
+    })
+    await handle('notes.add', { text: 'Buy milk' })
+    const found = await handle('notes.list', { q: 'hetzner', limit: 20 })
+    expect((found as { result: { text: string; chat?: string }[] }).result).toEqual([
+      expect.objectContaining({ text: 'Hetzner contract #work', chat: 'Hosting' }),
+    ])
+    const tagged = await handle('notes.list', { tag: '#work', limit: 20 })
+    expect((tagged as { result: unknown[] }).result).toHaveLength(1)
+    expect(((await handle('notes.list', { limit: 20 })) as { result: unknown[] }).result).toHaveLength(2)
+  })
+
+  it('hands over the kept requests', async () => {
+    expect(await setup().handle('debug.lastRequest', { count: 2 })).toEqual({
+      ok: true,
+      result: { requests: [{ count: 2 }] },
+    })
+  })
+})
+
+describe('trimForDebug', () => {
+  it('cuts long texts and pictures, and leaves the rest', () => {
+    const out = trimForDebug({
+      a: 'x'.repeat(30_000),
+      b: 'data:image/png;base64,' + 'A'.repeat(5000),
+      c: ['ok', 1, null],
+    }) as Record<string, unknown>
+    expect(String(out.a).length).toBeLessThan(20_100)
+    expect(String(out.a)).toContain('cut, 30000 chars')
+    expect(String(out.b)).toContain('data, ')
+    expect(out.c).toEqual(['ok', 1, null])
+  })
+})
