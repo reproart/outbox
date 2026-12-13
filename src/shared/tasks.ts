@@ -223,6 +223,8 @@ export function taskHeader(task: Pick<ScheduledTask, 'name'>, late: boolean): st
 
 /** How many tasks the model may have made at a time: it cannot fill the list with its own work */
 export const MODEL_TASKS_MAX = 10
+/** On the autopilot (nobody sees a task before it exists) the model may make this many new tasks in an hour */
+export const AUTOPILOT_TASKS_PER_HOUR = 3
 /** The model's prompt for a task: a task is a short instruction, not a document */
 export const MODEL_TASK_PROMPT_MAX = 4000
 /** A task that runs once may be at most this far ahead */

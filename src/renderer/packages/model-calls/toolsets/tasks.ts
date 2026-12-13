@@ -1,4 +1,5 @@
 import {
+  AUTOPILOT_TASKS_PER_HOUR,
   MODEL_TASK_REPEATS,
   MODEL_TASKS_MAX,
   type ModelTaskArgs,
@@ -22,12 +23,13 @@ import { z } from 'zod'
 
 export const TASK_LIST_TOOL = 'task_list'
 export const TASK_CREATE_TOOL = 'task_create'
-export const TASK_TOOLS = [TASK_LIST_TOOL, TASK_CREATE_TOOL]
+export const TASK_UPDATE_TOOL = 'task_update'
+export const TASK_TOOLS = [TASK_LIST_TOOL, TASK_CREATE_TOOL, TASK_UPDATE_TOOL]
 
 export const TASKS_INSTRUCTION = `
 
 ## Scheduled tasks
-When the user asks for something to be done on a schedule or repeatedly ("every morning", "remind me on Friday at 9"), make a task with ${TASK_CREATE_TOOL}; look at ${TASK_LIST_TOOL} first so as not to repeat one that exists. The task runs later in a new chat that does not have this conversation, so its prompt must say everything it needs, and name the language of the answer. The user is asked to confirm. Times are the computer's local time.`
+When the user asks for something to be done on a schedule or repeatedly ("every morning", "remind me on Friday at 9"), make a task with ${TASK_CREATE_TOOL}; look at ${TASK_LIST_TOOL} first so as not to repeat one that exists. The task runs later in a new chat that does not have this conversation, so its prompt must say everything it needs, and name the language of the answer. The user is asked to confirm. Times are the computer's local time. You can pause, resume or delete the tasks you made yourself with ${TASK_UPDATE_TOOL}, never the user's.`
 
 export interface TasksAccess {
   list: () => Promise<ScheduledTask[]>
@@ -38,6 +40,11 @@ export interface TasksAccess {
     signal?: AbortSignal
   ) => Promise<boolean>
   autopilot: () => boolean
+  /** pauses or resumes a task (a resumed one counts its next time from now) */
+  setEnabled: (id: string, enabled: boolean) => Promise<void>
+  remove: (id: string) => Promise<boolean>
+  /** how many tasks the model made in the last hour (this run of the app) */
+  madeLastHour: () => number
   now: () => number
 }
 
@@ -76,6 +83,33 @@ export function getTasksToolSet(access: TasksAccess) {
           }
         },
       }),
+      [TASK_UPDATE_TOOL]: tool({
+        description: "Pause, resume or delete a task that you made yourself (never one of the user's).",
+        inputSchema: z.object({
+          id: z.string().describe('The task id from task_list or task_create'),
+          action: z.enum(['pause', 'resume', 'delete']),
+        }),
+        execute: async ({ id, action }: { id: string; action: 'pause' | 'resume' | 'delete' }) => {
+          const found = (await access.list()).find((t) => t.id === id)
+          if (!found) return { error: `No task with id ${id}. Use task_list to see them.` }
+          if (found.createdBy !== 'model') {
+            return { error: "That task is the user's own: only they can change it (the Tasks page)." }
+          }
+          if (action === 'delete') {
+            await access.remove(id)
+            return { id, name: found.name, deleted: true }
+          }
+          if (
+            action === 'resume' &&
+            found.schedule.kind === 'once' &&
+            (found.nextRunAt === null || found.nextRunAt < access.now())
+          ) {
+            return { error: 'That task was to run once and its time has passed: make a new one.' }
+          }
+          await access.setEnabled(id, action === 'resume')
+          return { id, name: found.name, enabled: action === 'resume' }
+        },
+      }),
       [TASK_CREATE_TOOL]: tool({
         description:
           'Make a scheduled task that runs a prompt in a new chat at the given times. The user confirms it first.',
@@ -95,6 +129,11 @@ export function getTasksToolSet(access: TasksAccess) {
           if (modelTaskCount(tasks) >= MODEL_TASKS_MAX) {
             return {
               error: `You have already made ${MODEL_TASKS_MAX} tasks. Ask the user to remove some on the Tasks page first.`,
+            }
+          }
+          if (access.autopilot() && access.madeLastHour() >= AUTOPILOT_TASKS_PER_HOUR) {
+            return {
+              error: `On the autopilot at most ${AUTOPILOT_TASKS_PER_HOUR} tasks an hour can be made. Wait, or ask the user to confirm the rest.`,
             }
           }
           const parsed = modelTaskInput(args, access.now())

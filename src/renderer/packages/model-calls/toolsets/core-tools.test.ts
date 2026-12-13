@@ -2,7 +2,7 @@ import { makeTask, MODEL_TASKS_MAX, type ScheduledTask, type TaskInput } from '@
 import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import { describe, expect, it, vi } from 'vitest'
 import { APP_HELP_TOOL, getAppHelpToolSet } from './app-help'
-import { getTasksToolSet, TASK_CREATE_TOOL, TASK_LIST_TOOL, type TasksAccess } from './tasks'
+import { getTasksToolSet, TASK_CREATE_TOOL, TASK_LIST_TOOL, TASK_UPDATE_TOOL, type TasksAccess } from './tasks'
 
 // biome-ignore lint/suspicious/noExplicitAny: tool() executes are typed loosely
 const run = (set: { tools: any }, name: string, input: unknown, signal?: AbortSignal): Promise<any> =>
@@ -11,7 +11,9 @@ const run = (set: { tools: any }, name: string, input: unknown, signal?: AbortSi
 const NOW = new Date(2026, 11, 13, 10, 0).getTime()
 const daily = { name: 'Digest', prompt: 'Summarise the news in Russian', repeat: 'daily', time: '08:00' }
 
-function memoryTasks(options: { answer?: boolean; autopilot?: boolean; existing?: ScheduledTask[] } = {}) {
+function memoryTasks(
+  options: { answer?: boolean; autopilot?: boolean; existing?: ScheduledTask[]; madeLastHour?: number } = {}
+) {
   let list = options.existing ?? []
   const confirm = vi.fn(async () => options.answer !== false)
   const access: TasksAccess = {
@@ -23,6 +25,15 @@ function memoryTasks(options: { answer?: boolean; autopilot?: boolean; existing?
     },
     confirm,
     autopilot: () => options.autopilot === true,
+    setEnabled: async (id, enabled) => {
+      list = list.map((t) => (t.id === id ? { ...t, enabled } : t))
+    },
+    remove: async (id) => {
+      const had = list.some((t) => t.id === id)
+      list = list.filter((t) => t.id !== id)
+      return had
+    },
+    madeLastHour: () => options.madeLastHour ?? 0,
     now: () => NOW,
   }
   return { access, confirm, get: () => list }
@@ -129,5 +140,65 @@ describe('task_list', () => {
     expect(JSON.stringify(Object.values(a.tools).map((t) => t.description))).toBe(
       JSON.stringify(Object.values(b.tools).map((t) => t.description))
     )
+  })
+})
+
+describe('task_update', () => {
+  const mk = (id: string, by?: 'model') =>
+    makeTask(
+      {
+        name: `n${id}`,
+        prompt: 'p',
+        schedule: { kind: 'daily', time: '08:00' },
+        telegram: false,
+        ...(by ? { createdBy: by } : {}),
+      },
+      id,
+      NOW
+    ) as ScheduledTask
+
+  it('pauses, resumes and deletes the tasks the model made', async () => {
+    const m = memoryTasks({ existing: [mk('a', 'model')] })
+    const set = getTasksToolSet(m.access)
+    expect(await run(set, TASK_UPDATE_TOOL, { id: 'a', action: 'pause' })).toMatchObject({ enabled: false })
+    expect(m.get()[0].enabled).toBe(false)
+    expect(await run(set, TASK_UPDATE_TOOL, { id: 'a', action: 'resume' })).toMatchObject({ enabled: true })
+    expect(await run(set, TASK_UPDATE_TOOL, { id: 'a', action: 'delete' })).toMatchObject({ deleted: true })
+    expect(m.get()).toHaveLength(0)
+  })
+
+  it("never touches the user's tasks, and says so", async () => {
+    const m = memoryTasks({ existing: [mk('u')] })
+    const set = getTasksToolSet(m.access)
+    for (const action of ['pause', 'resume', 'delete']) {
+      expect((await run(set, TASK_UPDATE_TOOL, { id: 'u', action })).error).toContain("user's own")
+    }
+    expect(m.get()).toHaveLength(1)
+    expect(m.get()[0].enabled).toBe(true)
+    expect((await run(set, TASK_UPDATE_TOOL, { id: 'zz', action: 'delete' })).error).toContain('No task')
+  })
+
+  it('does not bring back a task that was to run once and has passed', async () => {
+    const once = makeTask(
+      { name: 'o', prompt: 'p', schedule: { kind: 'once', at: NOW - 1000 }, telegram: false, createdBy: 'model' },
+      'o',
+      NOW - 5000
+    ) as ScheduledTask
+    const m = memoryTasks({ existing: [{ ...once, enabled: false }] })
+    expect((await run(getTasksToolSet(m.access), TASK_UPDATE_TOOL, { id: 'o', action: 'resume' })).error).toContain(
+      'passed'
+    )
+  })
+})
+
+describe('task_create on the autopilot: how often', () => {
+  it('refuses past the hourly number, without asking, and not when the user is asked', async () => {
+    const busy = memoryTasks({ autopilot: true, madeLastHour: 3 })
+    const out = await run(getTasksToolSet(busy.access), TASK_CREATE_TOOL, daily)
+    expect(out.error).toContain('an hour')
+    expect(busy.get()).toHaveLength(0)
+    // with the user asked each time the hourly number does not apply
+    const asked = memoryTasks({ madeLastHour: 3 })
+    expect((await run(getTasksToolSet(asked.access), TASK_CREATE_TOOL, daily)).id).toBeDefined()
   })
 })
