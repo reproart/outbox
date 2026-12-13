@@ -377,6 +377,7 @@ export const SessionSchema = z.object({
   messages: z.array(MessageSchema),
   starred: z.boolean().optional(),
   hidden: z.boolean().optional(), // Hidden from session list (e.g., migrated picture sessions)
+  createdByApi: z.boolean().optional(), // Rebox: made through the local API, which may then delete it again
   copilotId: z.string().optional(),
   // Rebox: the skills of the copilot the chat was started from, as they were then (see shared/skills.ts)
   skills: z.array(SkillSchema).optional().catch(undefined),

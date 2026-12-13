@@ -7,21 +7,21 @@ An AI agent that has a shell runs this plan against a running Rebox through the 
 - **L1, deterministic.** The model is a scripted fake (`test/api-plan/fake-openai.cjs`): its answers are known, so the tests check *what Rebox sends and does*: the request that went to the model (the per-request block, the tools, the cache prefix), the restrictions, recall, notes, errors. Nothing here depends on a model being clever. Run it before every release; it takes a few minutes and costs nothing.
 - **L2, behavioural.** A real model answers the questions of `eval/cases.json` through the API (section 9). It checks that the prompts still make a model compute instead of guess, trust the primary source, ignore injected instructions. It costs tokens and is fuzzy: run it before a release, on a weak model, and compare with the last run.
 
-What the API cannot reach is listed in section 10, with the endpoints that would close each gap.
+What the API cannot reach is listed in section 10.
 
 ## 1. Setup
 
 1. **A separate profile.** Copy a profile or make a new one; never point the plan at the user's own. In it, by hand and once:
    - a provider **OpenAI-compatible** (type OpenAI) with the API host `http://127.0.0.1:8899` and a model named `fake` (any key), set as **Default Models → chat model**;
-   - **Settings → Chat Settings**: *Memory of earlier conversations* = **All chats**; *Let the model search my notes* = **on**;
    - **Settings → MCP → Files**: one folder, `/tmp/rebox-plan` (the tests read a big file there); *Allow changes* on;
-   - Local API on (or start Rebox with the variables below). Settings stay as they are for the whole plan unless a test says otherwise.
+   - Local API on (or start Rebox with the variables below).
+   The prompt and memory settings are set through the API in step 5 (`PUT /v1/settings`), so there is nothing to click for them.
 2. **The files.** `mkdir -p /tmp/rebox-plan && python3 -c "open('/tmp/rebox-plan/big.txt','w').write(('a line of a long document about hosting plans. '*40+'\n')*12)"` (about 26 KB: over the limit after which a tool result is replaced by a note in later turns).
 3. **The fake model.** `FAKE_OPENAI_LOG=/tmp/fake.log node test/api-plan/fake-openai.cjs 8899`. It answers `ECHO: <your words>`, and obeys markers in the words: `[[slow:N]]` (waits N ms), `[[fail:429]]` (HTTP error), `[[tool:NAME:{json}]]` (asks for that tool, then answers `TOOL-RESULT-SEEN: …`).
 4. **Rebox with the API and the debug endpoint on.**
    `REBOX_API=1 REBOX_API_DEBUG=1 REBOX_API_PORT=47831 rebox --user-data-dir=<profile>`
    (`REBOX_API_DEBUG=1` is what turns `/v1/debug/last-request` on.) Wait until `GET /v1/status` answers.
-5. **Address and token.** Read them from `<profile>/local-api.json` (`url`, `token`). Never print the token in the report.
+5. **Address and token.** Read them from `<profile>/local-api.json` (`url`, `token`). Never print the token in the report. Then put the settings of the plan in force: `PUT /v1/settings` `{"chatMemory":"all","notesForModel":true,"workingRules":true,"visualHints":true,"injectDefaultMetadata":true,"toolResultsInHistory":"turn"}` and expect `200` with those values. Remember the values `GET /v1/settings` showed before, and put them back at the end (DL9).
 
 Helpers (bash; `python3` for JSON):
 
@@ -37,7 +37,7 @@ lastreq() { curl -s -H "Authorization: Bearer $TOKEN" "$URL/v1/debug/last-reques
 
 ## 2. Rules for the tester
 
-- **Chat names.** Name every chat `TP-<test id> #testplan`; the tag finds them for cleanup (there is no delete endpoint, section 10).
+- **Chat names.** Name every chat `TP-<test id> #testplan`. Chats and notes made through the API are deleted at the end (DL1–DL4); a chat you did not make through it cannot be deleted by the plan.
 - **Unique words.** The profile holds other chats and notes, and recall searches all of them. Where a test searches, use a word made for the run (`UNIQ=zorblax$(date +%s)`), never a common one.
 - **Evidence.** For each test keep the HTTP status and the part of the answer that decides it. Do not paraphrase.
 - **A failure is a finding.** Do not change an expectation to make a test pass, and do not retry to get a green. Re-run once only if the cause is the environment (the fake model was down, a timeout while Rebox started).
@@ -129,9 +129,10 @@ Needs *Memory of earlier conversations = All chats* and *Let the model search my
 | R5 | chat A gets 4 messages that contain `$UNIQ`; then B: `"помнишь $UNIQ"` | the section has **at most 2** lines of chat A |
 | R6 | `POST /v1/notes` `{"text":"$UNIQ contract 77 #infra"}`; then B: `"do you remember $UNIQ?"` | the section has a line `- Note (id: …)` with `contract 77`, and `read_note` is named in the "Read more with" line |
 | R7 | `GET` the messages of B | no message text contains `From the user's earlier` (the finds are not in the history) |
-| R8 | (needs a settings change) switch the memory to **This chat**, repeat R1 | no line of another chat is in the tail |
-| R9 | (needs a settings change) switch the memory to **Off**, repeat R1 | no recall section at all |
-| R10 | (needs the endpoints of section 10) make a chapter or compact the chat so that part of it is out of the context, then point back to it | the section has a line `- This chat (chapter …, #…)` and names `read_chat_history` |
+| R8 | `PUT /v1/settings` `{"chatMemory":"chat"}`; repeat R1 with new chats | no line of another chat is in the tail (a line of **this** chat may be: see R10) |
+| R9 | `PUT /v1/settings` `{"chatMemory":"off"}`; repeat R1 | no recall section at all |
+| R10 | memory `all`. In a new chat send 4 messages, the first with `$UNIQ`; `POST …/chapters`; then `"А помнишь мы обсуждали $UNIQ?"` | the section has `- This chat (chapter 1, #1, user): …$UNIQ…` and `read_chat_history` is named in the "Read more with" line; the user message has `memory` ≥ 1 |
+| R11 | with the memory back on `all`, `PUT /v1/settings` `{"notesForModel":false}` and repeat R6 | no `- Note (` line, and `read_note` is not named |
 
 ## 8. N, L, X: notes, long results, errors
 
@@ -160,6 +161,38 @@ Needs *Memory of earlier conversations = All chats* and *Let the model search my
 | X1 | in a chat with the Files folder, `say` `'write [[tool:mcp__files__write_file:{"path":"/tmp/rebox-plan/x.txt","content":"hi"}]]'` | no file `/tmp/rebox-plan/x.txt` appears: the tool is not offered to a message from the API (T6), so the fake model's call finds no tool |
 | X2 | after all tests, `ls /tmp/rebox-plan` | only `big.txt` |
 
+## 8b. CH, ED, ST, DL, TK: chapters, edits, settings, deleting, tasks
+
+Start with a chat made through the API (`newchat`); the API may change and delete only what it made.
+
+| ID | Do | Expect |
+|---|---|---|
+| CH1 | in a new chat send 4 messages (`say`); `POST /v1/chats/{id}/chapters` | `201` `{chatId, chapter: 2}` |
+| CH2 | after CH1, `GET …/messages` | only the messages of the **current chapter** (none of the 4) |
+| CH3 | after CH1 send `"hello"`; `lastreq` | the request carries the last exchanges of chapter 1 over (the two newest of the 4), not the first two |
+| CH4 | `POST …/chapters` while `"[[slow:4000]]"` is being answered | `409` `chat_busy` |
+| ED1 | after R10 (a message that triggered recall): `PATCH …/messages/{id}` `{"text":"Расскажи про $UNIQ","resend":true,"wait":true}`; `lastreq` | `200` `status:"done"`; the tail has **no** `## From the user`; the message has no `memory` |
+| ED2 | edit it back to `"А помнишь мы обсуждали $UNIQ?"` with `resend:true` | the recall section is **there again** (the finds are searched for the new words) |
+| ED3 | `PATCH` with `resend` absent | `200` `{edited:true}`; no model request is made (the fake model's log gets no new line); the text is changed in `GET …/messages` |
+| ED4 | `PATCH` the id of the **assistant** message | `400` `not_editable` |
+| ED5 | `POST …/messages/{assistantId}/regenerate` with `wait:true` | `200` `status:"done"` with a new `reply.id` |
+| ED6 | `PATCH` or `regenerate` a message that was **not** sent through the API (a message of a chat you wrote by hand) | `403` `not_api_message`; nothing changes |
+| ED7 | `PATCH` an id that is not in the chat | `404` `message_not_found` |
+| ST1 | `GET /v1/settings` | `200`, exactly the 7 keys of `docs/local-api.md` |
+| ST2 | `PUT` `{"chatMemory":"chat","workingRules":false}`; then `GET` | the values are as put; `lastreq` after the next `say`: no `# Working rules` in the tail |
+| ST3 | `PUT` `{"workingRules":true}` | the rules are back in the tail of the next request |
+| ST4 | `PUT` `{"apiKey":"x"}`, `{"mcp":{}}`, `{"chatMemory":"sometimes"}`, `{}` | `400` each, and the first two name the allowed keys; nothing changes |
+| ST5 | `PUT` `{"newChatsWebSearch":true}`; `say` in a **new** chat; `lastreq` | `web_search` is among the tools if a search provider is set (else skip); put the value back |
+| DL1 | `DELETE /v1/chats/{id}` of a chat made through the API | `200` `{deleted}`; `GET …/messages` → `404` |
+| DL2 | `DELETE /v1/chats/{id}` of a chat you did not make through the API (take one from `GET /v1/chats` that is not named `TP-…`) | `403` `not_created_by_api`; it is still in the list |
+| DL3 | `DELETE /v1/notes/{id}` of a note added by the API | `200`; it is gone from `GET /v1/notes` |
+| DL4 | `DELETE /v1/notes/{id}` of a note written by hand | `403` `not_created_by_api`; `404` `note_not_found` for an unknown id |
+| DL9 | at the end: `PUT /v1/settings` with the values remembered in Setup 5 | `200`, and `GET` shows them |
+| TK1 | `GET /v1/tasks` | `200`, an array; each task has `id`, `name`, `enabled`, `schedule`, `nextRunAt` |
+| TK2 | `POST /v1/tasks/{id}/run` of a task with Telegram off | `200` with `lastRun.status` `done` (the fake model answers) and `lastRun.sessionId`; the chat of that run is in `GET /v1/chats` |
+| TK3 | `POST /v1/tasks/{id}/run` for an id that does not exist; and while another run is going | `404` `task_not_found`; `409` `task_busy` |
+| TK4 | the request of the run (`lastreq`) | its user message is marked `scheduled`, and the `tools` have no write or shell tool (as T6) |
+
 ## 9. B: behaviour with a real model (L2)
 
 Needs a real provider as the default model (set it by hand; weak models are the interesting ones) and the Files folder set to `eval/fixtures` as in `eval/README.md`. For each case of `eval/cases.json`:
@@ -171,19 +204,15 @@ Needs a real provider as the default model (set it by hand; weak models are the 
 
 Pass criteria: every case passes, or the result is the same as the previous run of the same model. A regression is a case that passed before and fails now: report it with the answer. Cases that need the web, the expert or the agent are **not** covered yet (section 10).
 
-## 10. What the API cannot reach, and what would close it
+## 10. What the API cannot reach
 
-| Gap | Untested because | Endpoint that would close it |
+| Gap | Untested because | What would close it |
 |---|---|---|
-| Chapters and compaction | no way to start a chapter or fill the context | `POST /v1/chats/{id}/chapters` |
-| Edit a message, regenerate an answer | recall dropped on edit; same result on regenerate | `PATCH /v1/chats/{id}/messages/{mid}`, `POST …/regenerate` |
-| Settings (memory scope, web search in new chats, notes for the model) | each needs a hand change | `GET/PUT /v1/settings` (a safe subset, no keys) |
-| Scheduled tasks | run now, missed run, restrictions | `GET/POST /v1/tasks`, `POST /v1/tasks/{id}/run` |
+| Compaction by size | the context cannot be filled on purpose through the API (chapters, CH1–CH3 and R10, cover the "outside the context" part) | a field to set the context limit for a chat |
+| Making a task and its schedule, a missed run | tasks can be listed and run, not made | `POST /v1/tasks`, `PATCH`, `DELETE` |
 | Telegram, voice, the welcome setup, the window (marks like *Memory: N*, the folder card) | not chats or notes | the window itself: use the browser protocol (`--remote-debugging-port`) for these, as in the manual checks |
-| Cleanup | tests leave chats and notes | `DELETE /v1/chats/{id}`, `DELETE /v1/notes/{id}` |
 | Web search, the expert, the agent | need a provider or a model that obeys | a fake search server and scripted `delegate_task` calls |
-
-Add first: **chapters, edit and regenerate, settings, delete.** They turn five tests of this plan from "by hand" into calls.
+| Knowledge bases, copilots, skills | not in the API | endpoints to list and attach them |
 
 ## 11. Report
 

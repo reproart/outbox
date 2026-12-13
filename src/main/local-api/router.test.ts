@@ -42,6 +42,28 @@ describe('matchRoute', () => {
     expect(matchRoute('GET', '/v1/debug/last-request')).toMatchObject({ op: 'debug.lastRequest', body: false })
   })
 
+  it('knows the routes of chapters, edits, answers again, deleting, settings and tasks', () => {
+    expect(matchRoute('POST', '/v1/chats/c1/chapters')).toEqual({
+      op: 'chats.chapter',
+      params: { chatId: 'c1' },
+      body: true,
+    })
+    expect(matchRoute('PATCH', '/v1/chats/c1/messages/m1')).toEqual({
+      op: 'messages.edit',
+      params: { chatId: 'c1', messageId: 'm1' },
+      body: true,
+    })
+    expect(matchRoute('POST', '/v1/chats/c1/messages/m1/regenerate')).toMatchObject({ op: 'messages.regenerate' })
+    expect(matchRoute('DELETE', '/v1/chats/c1')).toEqual({ op: 'chats.delete', params: { chatId: 'c1' }, body: false })
+    expect(matchRoute('DELETE', '/v1/notes/n1')).toMatchObject({ op: 'notes.delete', params: { noteId: 'n1' } })
+    expect(matchRoute('PUT', '/v1/settings')).toMatchObject({ op: 'settings.set', body: true })
+    expect(matchRoute('GET', '/v1/settings')).toMatchObject({ op: 'settings.get', body: false })
+    expect(matchRoute('POST', '/v1/tasks/t1/run')).toMatchObject({ op: 'tasks.run', params: { taskId: 't1' } })
+    expect(matchRoute('GET', '/v1/tasks')).toMatchObject({ op: 'tasks.list' })
+    // a path of a chat has no GET of its own
+    expect(matchRoute('GET', '/v1/chats/c1')).toBe('method')
+  })
+
   it('tells a wrong method from a path that does not exist', () => {
     expect(matchRoute('DELETE', '/v1/chats')).toBe('method')
     expect(matchRoute('GET', '/v1/nothing')).toBeNull()

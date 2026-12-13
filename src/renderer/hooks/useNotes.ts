@@ -11,13 +11,28 @@ const notesAtom = atomWithStorage<Note[]>(StorageKey.Notes, [], storage)
  * Saves a text as a note without subscribing to the notes (for a message, which must not redraw whenever a note
  * changes); the notes page and the sidebar see it at once all the same.
  */
-export async function saveNote(text: string, source?: NoteSource): Promise<Note | null> {
+export async function saveNote(text: string, source?: NoteSource, options?: { api?: boolean }): Promise<Note | null> {
   const note = makeNote(text, source, uuidv4())
   if (!note) return null
+  if (options?.api) note.api = true
   const store = getDefaultStore()
   const prev = await store.get(notesAtom)
   await store.set(notesAtom, [note, ...cleanNotes(prev)].slice(0, NOTES_MAX))
   return note
+}
+
+/** Deletes a note that was added through the local API; any other note is left alone */
+export async function deleteApiNote(id: string): Promise<'deleted' | 'not_found' | 'not_api'> {
+  const store = getDefaultStore()
+  const notes = cleanNotes(await store.get(notesAtom))
+  const note = notes.find((n) => n.id === id)
+  if (!note) return 'not_found'
+  if (note.api !== true) return 'not_api'
+  await store.set(
+    notesAtom,
+    notes.filter((n) => n.id !== id)
+  )
+  return 'deleted'
 }
 
 /** The notes as they are now (for a tool the model uses, which has no component to subscribe from) */

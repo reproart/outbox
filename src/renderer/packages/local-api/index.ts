@@ -17,18 +17,37 @@ export async function initLocalApi() {
   const api = window.electronAPI
   if (!api?.onLocalApiRequest) return
   started = true
-  const [chatStore, { submitNewUserMessage }, { initEmptyChatSession }, notes] = await Promise.all([
+  const [
+    chatStore,
+    {
+      submitNewUserMessage,
+      refreshContextAndCreateNewThread,
+      modifyMessage,
+      generateMoreInNewFork,
+      regenerateInNewFork,
+    },
+    { initEmptyChatSession },
+    notes,
+    tasksApi,
+    { settingsStore },
+  ] = await Promise.all([
     import('@/stores/chatStore'),
     import('@/stores/sessionActions'),
     import('@/stores/sessionHelpers'),
     import('@/hooks/useNotes'),
+    import('@/hooks/useTasks'),
+    import('@/stores/settingsStore'),
   ])
   const copilots = async () => (await storage.getItem<CopilotDetail[]>(StorageKey.MyCopilots, [])) ?? []
   const handle = createHandlers({
     appVersion: await platform.getVersion().catch(() => ''),
     listChats: async () => (await chatStore.listAllSessionsMeta()).map((m) => ({ ...m })),
     createChat: async (name) => {
-      const session = await chatStore.createSession({ ...initEmptyChatSession(), ...(name ? { name } : {}) })
+      const session = await chatStore.createSession({
+        ...initEmptyChatSession(),
+        ...(name ? { name } : {}),
+        createdByApi: true,
+      })
       return { id: session.id, name: session.name }
     },
     getMessages: async (chatId) => {
@@ -47,7 +66,32 @@ export async function initLocalApi() {
       const session = await chatStore.getSession(chatId)
       for (const m of session?.messages ?? []) m?.cancel?.()
     },
-    addNote: (text, chatName) => notes.saveNote(text, chatName ? { sessionId: '', sessionName: chatName } : undefined),
+    startChapter: async (chatId) => {
+      await refreshContextAndCreateNewThread(chatId)
+      return ((await chatStore.getSession(chatId))?.threads?.length ?? 0) + 1
+    },
+    editText: async (chatId, message, text) => {
+      const updated = {
+        ...message,
+        contentParts: [{ type: 'text' as const, text }, ...message.contentParts.filter((p) => p.type !== 'text')],
+      }
+      await modifyMessage(chatId, updated, true)
+    },
+    resend: (chatId, messageId) => generateMoreInNewFork(chatId, messageId),
+    regenerate: (chatId, message) => regenerateInNewFork(chatId, message),
+    isApiChat: async (chatId) => (await chatStore.getSession(chatId))?.createdByApi === true,
+    deleteChat: (chatId) => chatStore.deleteSession(chatId),
+    deleteNote: notes.deleteApiNote,
+    getSettings: () => settingsStore.getState() as unknown as Record<string, unknown>,
+    setSettings: (patch) => settingsStore.setState(patch as never),
+    listTasks: tasksApi.getTasks,
+    runTask: async (id) => {
+      if (!(await tasksApi.getTasks()).some((t) => t.id === id)) return 'missing'
+      const { runTaskNow } = await import('@/packages/tasks')
+      return (await runTaskNow(id)) ? 'ran' : 'busy'
+    },
+    addNote: (text, chatName) =>
+      notes.saveNote(text, chatName ? { sessionId: '', sessionName: chatName } : undefined, { api: true }),
     getNotes: notes.getNotes,
     lastRequests,
     now: () => Date.now(),

@@ -46,14 +46,35 @@ export interface Route {
   body: boolean
 }
 
-const ROUTES: { method: 'GET' | 'POST'; pattern: RegExp; op: LocalApiOp; keys: string[] }[] = [
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+
+const ROUTES: { method: Method; pattern: RegExp; op: LocalApiOp; keys: string[] }[] = [
   { method: 'GET', pattern: /^\/v1\/status$/, op: 'status', keys: [] },
   { method: 'GET', pattern: /^\/v1\/chats$/, op: 'chats.list', keys: [] },
   { method: 'POST', pattern: /^\/v1\/chats$/, op: 'chats.create', keys: [] },
+  { method: 'DELETE', pattern: /^\/v1\/chats\/([^/]+)$/, op: 'chats.delete', keys: ['chatId'] },
+  { method: 'POST', pattern: /^\/v1\/chats\/([^/]+)\/chapters$/, op: 'chats.chapter', keys: ['chatId'] },
   { method: 'GET', pattern: /^\/v1\/chats\/([^/]+)\/messages$/, op: 'messages.list', keys: ['chatId'] },
   { method: 'POST', pattern: /^\/v1\/chats\/([^/]+)\/messages$/, op: 'messages.post', keys: ['chatId'] },
+  {
+    method: 'PATCH',
+    pattern: /^\/v1\/chats\/([^/]+)\/messages\/([^/]+)$/,
+    op: 'messages.edit',
+    keys: ['chatId', 'messageId'],
+  },
+  {
+    method: 'POST',
+    pattern: /^\/v1\/chats\/([^/]+)\/messages\/([^/]+)\/regenerate$/,
+    op: 'messages.regenerate',
+    keys: ['chatId', 'messageId'],
+  },
   { method: 'GET', pattern: /^\/v1\/notes$/, op: 'notes.list', keys: [] },
   { method: 'POST', pattern: /^\/v1\/notes$/, op: 'notes.add', keys: [] },
+  { method: 'DELETE', pattern: /^\/v1\/notes\/([^/]+)$/, op: 'notes.delete', keys: ['noteId'] },
+  { method: 'GET', pattern: /^\/v1\/settings$/, op: 'settings.get', keys: [] },
+  { method: 'PUT', pattern: /^\/v1\/settings$/, op: 'settings.set', keys: [] },
+  { method: 'GET', pattern: /^\/v1\/tasks$/, op: 'tasks.list', keys: [] },
+  { method: 'POST', pattern: /^\/v1\/tasks\/([^/]+)\/run$/, op: 'tasks.run', keys: ['taskId'] },
   { method: 'GET', pattern: /^\/v1\/debug\/last-request$/, op: 'debug.lastRequest', keys: [] },
 ]
 
@@ -73,7 +94,7 @@ export function matchRoute(method: string, pathname: string): Route | 'method' |
         params[key] = m[i + 1]
       }
     })
-    return { op: r.op, params, body: r.method === 'POST' }
+    return { op: r.op, params, body: r.method === 'POST' || r.method === 'PATCH' || r.method === 'PUT' }
   }
   return pathExists ? 'method' : null
 }

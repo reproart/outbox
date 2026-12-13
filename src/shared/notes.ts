@@ -20,6 +20,8 @@ export interface Note {
   createdAt: number
   updatedAt?: number
   source?: NoteSource
+  /** added through the local API, which may then delete it again */
+  api?: true
 }
 
 export const NOTE_TEXT_MAX = 50_000
@@ -53,6 +55,7 @@ export function cleanNotes(raw: unknown): Note[] {
       text: n.text.slice(0, NOTE_TEXT_MAX),
       createdAt: typeof n.createdAt === 'number' ? n.createdAt : 0,
       ...(typeof n.updatedAt === 'number' ? { updatedAt: n.updatedAt } : {}),
+      ...(n.api === true ? { api: true as const } : {}),
       ...(src && typeof src.sessionId === 'string' && typeof src.sessionName === 'string'
         ? {
             source: {

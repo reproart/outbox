@@ -57,12 +57,13 @@ Every error has the same shape, and an HTTP status that says what to do:
 
 | Status | Code | Meaning |
 |---|---|---|
-| 400 | `bad_request`, `bad_json` | the body or a parameter is not valid |
+| 400 | `bad_request`, `bad_json`, `not_editable`, `not_regenerable` | the body or a parameter is not valid; the message cannot be edited or answered again |
 | 401 | `unauthorized` | no token, or a wrong one |
 | 403 | `origin_not_allowed`, `host_not_allowed` | the request came from a web page, or for another host |
-| 404 | `not_found`, `chat_not_found`, `copilot_not_found`, `debug_off` | no such endpoint, chat, copilot; or the debug endpoint is off |
+| 403 | `not_api_message`, `not_created_by_api` | the API may change or answer again only messages it sent, and delete only the chats and notes it made |
+| 404 | `not_found`, `chat_not_found`, `message_not_found`, `note_not_found`, `task_not_found`, `copilot_not_found`, `debug_off` | no such endpoint, chat, message, note, task, copilot; or the debug endpoint is off |
 | 405 | `method_not_allowed` | wrong method for the endpoint |
-| 409 | `chat_busy` | an answer is being given in that chat |
+| 409 | `chat_busy`, `task_busy` | an answer is being given in that chat; another task is running |
 | 413 | `too_large` | the body is larger than 1 MB |
 | 415 | `json_required` | the body must be `application/json` |
 | 429 | `rate_limited` | more than 20 answers asked for in a minute |
@@ -98,7 +99,7 @@ Returns `201` `{ "id": "…", "name": "My script" }`. `name` is optional.
 
 ### `GET /v1/chats/{id}/messages?limit=50`
 
-The last messages of a chat, without the system prompt.
+The last messages of the **current chapter** of a chat, without the system prompt (earlier chapters are not listed; start a chapter with `POST …/chapters`).
 
 ```json
 [
@@ -171,6 +172,62 @@ Notes, newest first; `q` searches the text by words (word forms included), `tag`
 
 Returns `201` `{ "id": "…", "createdAt": … }`. `chat` is an optional name shown as where the note came from. Tags in the text (`#work`) work as in notes made by hand.
 
+### `DELETE /v1/notes/{id}`
+
+Deletes a note that was **added through the API**: `200` `{ "deleted": "…" }`. A note you wrote by hand answers `403` `not_created_by_api`, and an unknown id `404` `note_not_found`.
+
+### `DELETE /v1/chats/{id}`
+
+Deletes a chat that was **made through the API** (`POST /v1/chats`): `200` `{ "deleted": "…" }`. Any other chat answers `403` `not_created_by_api`: a program cannot delete the chats you made yourself.
+
+### `POST /v1/chats/{id}/chapters`
+
+Starts a **new chapter** of the chat, as the button in the input box does: the messages so far become an earlier chapter that the model no longer sees (the last exchanges are carried over), and `search_chat_history` and recall can find them. `201` `{ "chatId": "…", "chapter": 2 }` (the number of the chapter the chat is in now). `409` `chat_busy` while an answer is being given.
+
+### `PATCH /v1/chats/{id}/messages/{messageId}`
+
+Changes the words of a **user message that was sent through the API** (any other message answers `403` `not_api_message`; an answer of the model `400` `not_editable`).
+
+```json
+{ "text": "the new words", "resend": true, "wait": true, "timeoutSeconds": 120 }
+```
+
+Without `resend` the message is only changed (`200` `{ "chatId", "messageId", "edited": true }`), and what recall found for the old words is dropped. With `resend: true` the message is also **answered again in a new fork** (as *Save & Resend* does), searched for again for the new words, and the answer comes back as for `POST …/messages` (`202` `accepted`, or `200` with `reply` when `wait` is true). Counts against the 20 answers a minute.
+
+### `POST /v1/chats/{id}/messages/{messageId}/regenerate`
+
+Makes a new answer in place of an old one, in a new fork. `messageId` is the answer of the model, or the user message it answers; the user message must have been sent through the API. Body `{ "wait": true, "timeoutSeconds": 120 }` (both optional). Answers as `POST …/messages` does; counts against the limit.
+
+### `GET /v1/settings`, `PUT /v1/settings`
+
+Read and change the settings that decide **how the model is prompted and what it may look up**. Nothing else can be changed through the API: not a key, a provider, a folder, the proxy, the models.
+
+```json
+{
+  "chatMemory": "all",
+  "notesForModel": true,
+  "newChatsWebSearch": null,
+  "workingRules": true,
+  "visualHints": true,
+  "injectDefaultMetadata": true,
+  "toolResultsInHistory": "turn"
+}
+```
+
+`chatMemory` is `off`, `chat` or `all`; `toolResultsInHistory` is `turn` or `always`; the rest are `true` or `false` (`newChatsWebSearch` is `null` until it is chosen). `PUT` takes any of these keys and returns all of them as they are now; another key, or a value that does not fit, is `400` with the allowed ones named. A change applies to the next answer.
+
+### `GET /v1/tasks`, `POST /v1/tasks/{id}/run`
+
+The scheduled tasks (see the manual), and **run one now**, as the button does (its schedule is not touched):
+
+```json
+[{ "id": "…", "name": "Digest", "enabled": true, "schedule": { "kind": "daily", "time": "08:00" },
+   "chatId": null, "nextRunAt": 1797148800000,
+   "lastRun": { "at": 1797083644557, "status": "done", "sessionId": "…", "telegram": "sent" } }]
+```
+
+`POST …/run` waits for the run and returns `{ "id", "lastRun" }`; `409` `task_busy` when another task is running or the chat of the task is in use. A task run through the API still goes without Shell and without changing files, and still sends its answer to Telegram if it is set to.
+
 ### `GET /v1/debug/last-request?count=1`
 
 Only when **Developer endpoint** is on in the settings (otherwise `404 debug_off`). The last requests (up to 5, newest first) that Rebox sent to a model, kept in memory only while the endpoint is on:
@@ -214,4 +271,5 @@ A model can be put through its paces without a person: post a message with `wait
 - The server listens on `127.0.0.1` only. It does not use TLS: do not forward its port.
 - The token is a password for your chats and notes: anyone who has it can read them (`GET …/messages`) and have the model answer in your name. It is stored in Rebox's settings and in `local-api.json` (readable by your user only). **New token** in the settings stops the old one.
 - A program that runs as your user can read the file, as it could read Rebox's settings, so the API adds no power that such a program does not already have; what it protects is your chats from web pages and from other users of the computer.
-- Messages from the API run without Shell and without changing files.
+- Messages from the API run without Shell and without changing files. The API can **change or answer again only messages that it sent**, and **delete only the chats and notes that it made**: it cannot rewrite or remove what you wrote.
+- `PUT /v1/settings` changes a short list of prompt and memory settings and nothing that opens the computer further (no key, provider, folder, proxy or model).

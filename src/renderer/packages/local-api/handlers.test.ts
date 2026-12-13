@@ -1,4 +1,5 @@
 import type { Note } from '@shared/notes'
+import type { ScheduledTask } from '@shared/tasks'
 import { createMessage, type Message } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { ReplyDone } from '@/stores/replyEvents'
@@ -6,8 +7,15 @@ import { trimForDebug } from './debug-capture'
 import { createHandlers, type HandlerDeps } from './handlers'
 
 function setup(
-  options: { chat?: Message[] | null; reply?: (m: Message) => ReplyDone | null; submitError?: Error } = {}
+  options: {
+    chat?: Message[] | null
+    reply?: (m: Message) => ReplyDone | null
+    submitError?: Error
+    apiChat?: boolean
+    tasks?: ScheduledTask[]
+  } = {}
 ) {
+  const settingsState: Record<string, unknown> = { chatMemory: undefined, workingRules: false }
   const listeners = new Set<(r: ReplyDone) => void>()
   const submitted: { chatId: string; message: Message; generate: boolean }[] = []
   const notes: Note[] = []
@@ -46,8 +54,24 @@ function setup(
     getNotes: async () => notes,
     lastRequests: (n) => [{ count: n }],
     now: () => 1000,
+    startChapter: vi.fn(async () => 2),
+    editText: vi.fn(async () => {}),
+    resend: vi.fn(async (chatId: string, messageId: string) => {
+      const user = (options.chat ?? []).find((m) => m.id === messageId) as Message
+      const reply = options.reply?.(user)
+      if (reply) setTimeout(() => [...listeners].forEach((l) => l(reply)), 0)
+      void chatId
+    }),
+    regenerate: vi.fn(async () => {}),
+    isApiChat: async () => options.apiChat === true,
+    deleteChat: vi.fn(async () => {}),
+    deleteNote: vi.fn(async (id: string) => (id === 'mine' ? 'deleted' : id === 'user-note' ? 'not_api' : 'not_found')),
+    getSettings: () => settingsState,
+    setSettings: vi.fn((patch: Record<string, string | boolean>) => Object.assign(settingsState, patch)),
+    listTasks: async () => options.tasks ?? [],
+    runTask: vi.fn(async (id: string) => (id === 'busy' ? 'busy' : id === 't1' ? 'ran' : 'missing')),
   }
-  return { handle: createHandlers(deps), deps, submitted, listeners, notes }
+  return { handle: createHandlers(deps), deps, submitted, listeners, notes, settingsState }
 }
 
 const answered =
@@ -223,5 +247,174 @@ describe('trimForDebug', () => {
     expect(String(out.a)).toContain('cut, 30000 chars')
     expect(String(out.b)).toContain('data, ')
     expect(out.c).toEqual(['ok', 1, null])
+  })
+})
+
+describe('chapters, edits and answers again', () => {
+  const apiUser = (text = 'ask', id = 'u1'): Message => ({
+    ...createMessage('user', text),
+    id,
+    api: { restricted: true },
+  })
+  const assistant = (id = 'a1'): Message => ({ ...createMessage('assistant', 'old answer'), id })
+
+  it('starts a new chapter, and says which one it is; not in a chat that is busy, or that does not exist', async () => {
+    const t = setup({ chat: [apiUser(), assistant()] })
+    expect(await t.handle('chats.chapter', { chatId: 'c1' })).toEqual({
+      ok: true,
+      result: { chatId: 'c1', chapter: 2 },
+    })
+    expect(t.deps.startChapter).toHaveBeenCalledWith('c1')
+    expect(await t.handle('chats.chapter', { chatId: 'nope' })).toMatchObject({ error: { status: 404 } })
+    const busy = setup({ chat: [{ ...createMessage('assistant', ''), generating: true }] })
+    expect(await busy.handle('chats.chapter', { chatId: 'c1' })).toMatchObject({
+      error: { status: 409, code: 'chat_busy' },
+    })
+  })
+
+  it('edits the words of a message that came through the API, and can answer it again at once', async () => {
+    const reply = (m: Message): ReplyDone => ({
+      sessionId: 'c1',
+      userMessage: m,
+      message: createMessage('assistant', 'new answer'),
+      status: 'done',
+    })
+    const t = setup({ chat: [apiUser(), assistant()], reply })
+    expect(await t.handle('messages.edit', { chatId: 'c1', messageId: 'u1', text: 'changed' })).toMatchObject({
+      ok: true,
+      result: { edited: true, messageId: 'u1' },
+    })
+    expect(t.deps.editText).toHaveBeenCalledWith('c1', expect.objectContaining({ id: 'u1' }), 'changed')
+    expect(t.deps.resend).not.toHaveBeenCalled()
+    const resent = await t.handle('messages.edit', {
+      chatId: 'c1',
+      messageId: 'u1',
+      text: 'again',
+      resend: true,
+      wait: true,
+      timeoutSeconds: 5,
+    })
+    expect(resent).toMatchObject({ ok: true, result: { status: 'done', reply: { text: 'new answer' } } })
+    expect(t.deps.resend).toHaveBeenCalledWith('c1', 'u1')
+  })
+
+  it('refuses to change or answer again what the API did not send, and the answers of the model for editing', async () => {
+    const typed = { ...createMessage('user', 'typed by hand'), id: 'u9' }
+    const t = setup({ chat: [typed, assistant('a9')] })
+    expect(await t.handle('messages.edit', { chatId: 'c1', messageId: 'u9', text: 'x' })).toMatchObject({
+      error: { status: 403, code: 'not_api_message' },
+    })
+    expect(await t.handle('messages.regenerate', { chatId: 'c1', messageId: 'a9' })).toMatchObject({
+      error: { code: 'not_api_message' },
+    })
+    expect(t.deps.editText).not.toHaveBeenCalled()
+    const own = setup({ chat: [apiUser(), assistant()] })
+    expect(await own.handle('messages.edit', { chatId: 'c1', messageId: 'a1', text: 'x' })).toMatchObject({
+      error: { status: 400, code: 'not_editable' },
+    })
+    expect(await own.handle('messages.edit', { chatId: 'c1', messageId: 'missing', text: 'x' })).toMatchObject({
+      error: { status: 404, code: 'message_not_found' },
+    })
+  })
+
+  it('makes a new answer in place of an old one (by the answer or by the question), and waits for it when asked', async () => {
+    const reply = (m: Message): ReplyDone => ({
+      sessionId: 'c1',
+      userMessage: m,
+      message: createMessage('assistant', 'fresh'),
+      status: 'done',
+    })
+    const t = setup({ chat: [apiUser(), assistant()], reply })
+    const accepted = await t.handle('messages.regenerate', {
+      chatId: 'c1',
+      messageId: 'a1',
+      wait: false,
+      timeoutSeconds: 5,
+    })
+    expect(accepted).toMatchObject({ ok: true, result: { status: 'accepted', messageId: 'u1' } })
+    expect(t.deps.regenerate).toHaveBeenCalledWith('c1', expect.objectContaining({ id: 'a1' }))
+    const waited = await t.handle('messages.regenerate', {
+      chatId: 'c1',
+      messageId: 'u1',
+      wait: true,
+      timeoutSeconds: 5,
+    })
+    expect(waited).toMatchObject({ ok: true, result: { status: 'done', reply: { text: 'fresh' } } })
+    expect(t.deps.resend).toHaveBeenCalledWith('c1', 'u1')
+  })
+})
+
+describe('deleting', () => {
+  it('deletes only the chats and the notes that the API made', async () => {
+    const mine = setup({ chat: [], apiChat: true })
+    expect(await mine.handle('chats.delete', { chatId: 'c1' })).toEqual({ ok: true, result: { deleted: 'c1' } })
+    expect(mine.deps.deleteChat).toHaveBeenCalledWith('c1')
+    const theirs = setup({ chat: [], apiChat: false })
+    expect(await theirs.handle('chats.delete', { chatId: 'c1' })).toMatchObject({
+      error: { status: 403, code: 'not_created_by_api' },
+    })
+    expect(theirs.deps.deleteChat).not.toHaveBeenCalled()
+    expect(await theirs.handle('chats.delete', { chatId: 'nope' })).toMatchObject({ error: { status: 404 } })
+
+    const t = setup()
+    expect(await t.handle('notes.delete', { noteId: 'mine' })).toEqual({ ok: true, result: { deleted: 'mine' } })
+    expect(await t.handle('notes.delete', { noteId: 'user-note' })).toMatchObject({
+      error: { status: 403, code: 'not_created_by_api' },
+    })
+    expect(await t.handle('notes.delete', { noteId: 'zzz' })).toMatchObject({
+      error: { status: 404, code: 'note_not_found' },
+    })
+  })
+})
+
+describe('settings and tasks', () => {
+  it('shows the settings in force, and changes the allowed ones only', async () => {
+    const t = setup()
+    expect(await t.handle('settings.get', {})).toEqual({
+      ok: true,
+      result: {
+        chatMemory: 'chat',
+        notesForModel: false,
+        newChatsWebSearch: null,
+        workingRules: false,
+        visualHints: true,
+        injectDefaultMetadata: true,
+        toolResultsInHistory: 'turn',
+      },
+    })
+    const set = await t.handle('settings.set', { chatMemory: 'all', notesForModel: true })
+    expect(set).toMatchObject({ ok: true, result: { chatMemory: 'all', notesForModel: true } })
+    expect(t.deps.setSettings).toHaveBeenCalledWith({ chatMemory: 'all', notesForModel: true })
+    expect(await t.handle('settings.set', { apiKey: 'x' })).toMatchObject({ error: { status: 400 } })
+    expect(await t.handle('settings.set', { chatMemory: 'sometimes' })).toMatchObject({ error: { status: 400 } })
+    expect(await t.handle('settings.set', {})).toMatchObject({ error: { status: 400 } })
+    expect(t.deps.setSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists the tasks, and runs one at once', async () => {
+    const task: ScheduledTask = {
+      id: 't1',
+      name: 'Digest',
+      prompt: 'p',
+      schedule: { kind: 'daily', time: '08:00' },
+      enabled: true,
+      telegram: false,
+      createdAt: 0,
+      nextRunAt: 5,
+      lastRun: { at: 1, status: 'done' },
+    }
+    const t = setup({ tasks: [task] })
+    expect(await t.handle('tasks.list', {})).toMatchObject({
+      ok: true,
+      result: [{ id: 't1', name: 'Digest', nextRunAt: 5 }],
+    })
+    expect(await t.handle('tasks.run', { taskId: 't1' })).toMatchObject({
+      ok: true,
+      result: { id: 't1', lastRun: { status: 'done' } },
+    })
+    expect(await t.handle('tasks.run', { taskId: 'busy' })).toMatchObject({ error: { status: 409, code: 'task_busy' } })
+    expect(await t.handle('tasks.run', { taskId: 'zzz' })).toMatchObject({
+      error: { status: 404, code: 'task_not_found' },
+    })
   })
 })

@@ -53,6 +53,17 @@ describe('notes read back from storage or a backup', () => {
   })
 })
 
+describe('notes made through the API', () => {
+  it('keeps the mark that lets the API delete them', () => {
+    const [made, written] = cleanNotes([
+      { id: 'a', text: 'x', createdAt: 2, api: true },
+      { id: 'b', text: 'y', createdAt: 1, api: false },
+    ])
+    expect(made.api).toBe(true)
+    expect(written.api).toBeUndefined()
+  })
+})
+
 describe('searching notes', () => {
   const notes = cleanNotes([
     { id: '1', text: 'Нужно проверить договор #работа', createdAt: 2 },

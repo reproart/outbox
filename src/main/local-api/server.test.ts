@@ -164,4 +164,23 @@ describe('the local API server', () => {
     // a message that asks for no answer costs nothing
     expect((await call('POST', '/v1/chats/c1/messages', { body: { text: 'quiet', generate: false } })).status).toBe(200)
   })
+  it('checks the settings in words before the window sees them, and counts every request that asks for an answer', async () => {
+    const { bridge } = await start()
+    const bad = await call('PUT', '/v1/settings', { body: { apiKey: 'x' } })
+    expect(bad.status).toBe(400)
+    expect(bad.json.error.message).toContain('cannot be changed through the API')
+    expect((await call('PUT', '/v1/settings', { body: { chatMemory: 'sometimes' } })).status).toBe(400)
+    expect(bridge).not.toHaveBeenCalled()
+    const good = await call('PUT', '/v1/settings', { body: { chatMemory: 'all', notesForModel: true } })
+    expect(good.status).toBe(200)
+    expect(bridge.mock.calls[0][1]).toMatchObject({ chatMemory: 'all', notesForModel: true })
+
+    // an edit that resends and a regeneration are answers too: 202, or 200 when waited for
+    expect((await call('PATCH', '/v1/chats/c1/messages/m1', { body: { text: 'x' } })).status).toBe(200)
+    expect((await call('PATCH', '/v1/chats/c1/messages/m1', { body: { text: 'x', resend: true } })).status).toBe(202)
+    expect((await call('POST', '/v1/chats/c1/messages/m1/regenerate', { body: {} })).status).toBe(202)
+    expect((await call('POST', '/v1/chats/c1/messages/m1/regenerate', { body: { wait: true } })).status).toBe(200)
+    expect((await call('POST', '/v1/chats/c1/chapters', { body: {} })).status).toBe(201)
+    expect((await call('DELETE', '/v1/chats/c1')).status).toBe(200)
+  })
 })
