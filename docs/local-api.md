@@ -108,7 +108,7 @@ The last messages of the **current chapter** of a chat, without the system promp
 ]
 ```
 
-`origin` is `api`, `telegram` or `task` for messages that came that way. `memory` is the number of finds that were added to a message that pointed back (see *Recall* in the manual). `generating: true` marks an answer that is still being written.
+`origin` is `api`, `telegram` or `task` for messages that came that way. `tools` (on an answer that called tools) lists the names of the calls in order, a name for each call. `memory` is the number of finds that were added to a message that pointed back (see *Recall* in the manual). `generating: true` marks an answer that is still being written.
 
 ### `POST /v1/chats/{id}/messages`
 

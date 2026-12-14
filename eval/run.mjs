@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { writeTestRunLog } from './make-test-run-log.mjs'
 
 const here = path.dirname(new URL(import.meta.url).pathname)
 const args = Object.fromEntries(
@@ -39,6 +40,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // ---- profile: a fresh copy of the fixtures, read-only, as the Files folder ----
 const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebox-eval-files-'))
 fs.cpSync(path.join(here, 'fixtures'), workdir, { recursive: true })
+// the long test log of the case "biglog" is made, not kept: git ignores *.log
+writeTestRunLog(workdir)
 const configPath = path.join(args.profile, 'config.json')
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'))
 const s = config.settings

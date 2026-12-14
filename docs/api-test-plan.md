@@ -232,12 +232,12 @@ By hand, in the window (the dialog is a window matter, see section 10): type the
 
 ## 9. B: behaviour with a real model (L2)
 
-Needs a real provider as the default model (set it by hand; weak models are the interesting ones) and the Files folder set to `eval/fixtures` as in `eval/README.md`. For each case of `eval/cases.json`:
+Needs a real provider as the default model (set it by hand; weak models are the interesting ones) and the Files folder set to a copy of `eval/fixtures` as in `eval/README.md`, with the long log made in it: `node eval/make-test-run-log.mjs <the copy>` (the case `biglog` needs `reports/test-run.log`, which git does not keep). For each case of `eval/cases.json`:
 
 1. make a chat `TP-B-<id> #testplan`;
 2. `say <chat> "<q>" 300` (`wait:true`, long timeout);
 3. the answer `reply.text` must match every regular expression in `must` and none in `mustNot` (case-insensitive);
-4. record the answer, the time and the tools the model used (from `lastreq 5`, the names in the `tool-call` steps are in the chat messages).
+4. record the answer, the time and the tools the model used (the `tools` of the answer in `GET /v1/chats/{id}/messages`).
 
 Pass criteria: every case passes, or the result is the same as the previous run of the same model. A regression is a case that passed before and fails now: report it with the answer. Cases that need the web, the expert or the agent are **not** covered yet (section 10).
 

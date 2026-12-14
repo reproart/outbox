@@ -9,6 +9,12 @@ It drives a real Rebox build through the Chrome DevTools Protocol: every questio
 the answer is read back from the app's storage and checked with the regular expressions in
 `cases.json`.
 
+## Fixtures
+
+`eval/fixtures` is the archive the questions are about. One file is made, not kept (git ignores `*.log`): the long
+test log of the case `biglog`. `run.mjs` writes it into its copy of the fixtures; to use the fixtures by hand (the API
+test plan does), run `node eval/make-test-run-log.mjs <your copy of eval/fixtures>`.
+
 ## Run
 
 1. Build an unpacked app: `pnpm run build && npx electron-builder --dir --linux --arm64 --publish never`

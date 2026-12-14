@@ -109,6 +109,7 @@ describe('chats', () => {
       ['user', 'hi', 'api'],
       ['assistant', 'Hello', undefined],
     ])
+    expect(list.every((m) => !('tools' in m))).toBe(true)
     expect(await handle('messages.list', { chatId: 'nope' })).toMatchObject({
       ok: false,
       error: { status: 404, code: 'chat_not_found' },
@@ -447,5 +448,21 @@ describe('settings and tasks', () => {
     expect(await t.handle('artifacts.list', { chatId: 'nope' })).toMatchObject({
       error: { status: 404, code: 'chat_not_found' },
     })
+  })
+})
+
+describe('the tools an answer used', () => {
+  it('lists the names of the tool calls of an assistant message, in order', async () => {
+    const answer = createMessage('assistant', 'Done')
+    answer.contentParts = [
+      { type: 'tool-call', state: 'result', toolCallId: '1', toolName: 'mcp__files__read_file', args: {}, result: 'x' },
+      { type: 'tool-call', state: 'result', toolCallId: '2', toolName: 'calculate', args: {}, result: 1 },
+      { type: 'tool-call', state: 'result', toolCallId: '3', toolName: 'mcp__files__read_file', args: {}, result: 'y' },
+      { type: 'text', text: 'Done' },
+    ] as never
+    const { handle } = setup({ chat: [createMessage('user', 'q'), answer] })
+    const res = (await handle('messages.list', { chatId: 'c1', limit: 50 })) as { result: { tools?: string[] }[] }
+    expect(res.result[1].tools).toEqual(['mcp__files__read_file', 'calculate', 'mcp__files__read_file'])
+    expect(res.result[0].tools).toBeUndefined()
   })
 })

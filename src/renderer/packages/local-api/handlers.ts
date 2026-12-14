@@ -69,14 +69,25 @@ function originOf(m: Message): 'api' | 'telegram' | 'task' | undefined {
   return m.api ? 'api' : m.telegram ? 'telegram' : m.scheduled ? 'task' : undefined
 }
 
+/** The names of the tools an answer called, in order (a name once per call) */
+export function toolNamesOf(m: Message): string[] {
+  if (m.role !== 'assistant') return []
+  return (m.contentParts ?? [])
+    .filter((p): p is Extract<typeof p, { type: 'tool-call' }> => p.type === 'tool-call')
+    .map((p) => p.toolName)
+    .slice(0, 100)
+}
+
 function describeMessage(m: Message) {
   const origin = originOf(m)
+  const tools = toolNamesOf(m)
   return {
     id: m.id,
     role: m.role,
     text: m.role === 'assistant' ? answerText(m) : getMessageText(m),
     ...(m.timestamp ? { createdAt: m.timestamp } : {}),
     ...(origin ? { origin } : {}),
+    ...(tools.length > 0 ? { tools } : {}),
     ...(m.generating ? { generating: true } : {}),
     ...(m.role === 'user' && m.recall ? { memory: m.recall.hits.length } : {}),
   }
