@@ -1,11 +1,12 @@
 import { ActionIcon, Flex, Stack, Text, TextInput, Tooltip } from '@mantine/core'
+import { displayName } from '@shared/tags'
 import { hasAllTags } from '@shared/tags'
 import { searchNotes } from '@shared/notes'
 import { IconPlus, IconSearch } from '@tabler/icons-react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NewNote } from '@/components/notes/NewNote'
+import { NoteEditor } from '@/components/notes/NoteEditor'
 import { NoteCard } from '@/components/notes/NoteCard'
 import Page from '@/components/layout/Page'
 import { formatSelectionQuote } from '@/components/chat/SelectionReply'
@@ -28,7 +29,8 @@ function NotesPage() {
   const tagFilter = useUIStore((s) => s.tagFilter)
   const setQuote = useUIStore((s) => s.setQuote)
   const [query, setQuery] = useState('')
-  const [writing, setWriting] = useState(false)
+  /** the note the editor is open on: 'new' for a note being written, a note's id, or none */
+  const [editing, setEditing] = useState<'new' | string | null>(null)
   const chats = useAllSessionMeta(true)
   const chatIds = useMemo(() => new Set((chats ?? []).map((c) => c.id)), [chats])
 
@@ -54,6 +56,40 @@ function NotesPage() {
     await platform.exporter.exportTextFile(answerFileName(text), markdownFileContent(content))
   }
 
+  const edited = editing && editing !== 'new' ? notes.find((n) => n.id === editing) : undefined
+  if (editing && (editing === 'new' || edited)) {
+    const date = edited
+      ? new Date(edited.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+      : ''
+    return (
+      <Page title={t('Notes')}>
+        <NoteEditor
+          // a new editor for each note, so that nothing of the last one stays in it
+          key={editing}
+          initial={edited?.text ?? ''}
+          title={
+            edited ? (
+              <Text size="sm" c="chatbox-tertiary" truncate>
+                {date}
+                {edited.source ? ` · ${displayName(edited.source.sessionName)}` : ''}
+              </Text>
+            ) : (
+              <Text size="sm" fw={500}>
+                {t('New note')}
+              </Text>
+            )
+          }
+          onSave={(text) => {
+            if (edited) void update(edited.id, text)
+            else void add(text)
+            setEditing(null)
+          }}
+          onCancel={() => setEditing(null)}
+        />
+      </Page>
+    )
+  }
+
   return (
     <Page title={t('Notes')}>
       <Stack className="max-w-3xl mx-auto w-full" p="md" gap="sm">
@@ -70,29 +106,16 @@ function NotesPage() {
               variant="light"
               size={36}
               aria-label={t('New note') ?? 'New note'}
-              onClick={() => setWriting(true)}
+              onClick={() => setEditing('new')}
             >
               <IconPlus size={18} />
             </ActionIcon>
           </Tooltip>
         </Flex>
-        {writing && (
-          <NewNote
-            onSave={(text) => {
-              void add(text)
-              setWriting(false)
-            }}
-            onCancel={() => setWriting(false)}
-          />
-        )}
         {notes.length === 0 ? (
-          writing ? null : (
-            <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
-              {t(
-                'No notes yet. Select a passage in an answer and press "Save to notes", or use the menu of a message.'
-              )}
-            </Text>
-          )
+          <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
+            {t('No notes yet. Select a passage in an answer and press "Save to notes", or use the menu of a message.')}
+          </Text>
         ) : shown.length === 0 ? (
           <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
             {t('No note matches.')}
@@ -113,7 +136,8 @@ function NotesPage() {
                 toastActions.add(t('copied to clipboard'), 2000)
               }}
               onSaveFile={() => void saveFile(note.text)}
-              onEdit={(text) => void update(note.id, text)}
+              onEdit={() => setEditing(note.id)}
+              showAll={query.trim() !== ''}
               onDelete={() => void remove(note.id)}
             />
           ))

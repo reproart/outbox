@@ -4,7 +4,12 @@ import type { Note } from '@shared/notes'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) =>
+      options ? key.replace(/\{\{(\w+)\}\}/g, (_, name) => String(options[name])) : key,
+  }),
+}))
 // the text of a note is drawn by the Markdown component, which is heavy; here it is only text
 vi.mock('@/components/Markdown', () => ({
   default: ({ children }: { children: string }) => <p>{children}</p>,
@@ -28,7 +33,7 @@ globalThis.ResizeObserver ??= class {
 } as never
 
 const { NoteCard } = await import('./NoteCard')
-const { NewNote } = await import('./NewNote')
+const { NoteEditor, applyEdit } = await import('./NoteEditor')
 const { uiStore } = await import('@/stores/uiStore')
 
 const note: Note = {
@@ -83,21 +88,11 @@ describe('a note card', () => {
     expect(uiStore.getState().tagFilter).toEqual(['work'])
   })
 
-  it('edits the text and saves it; an empty text cannot be saved; cancel leaves it', () => {
+  it('asks for the editor when Edit is pressed (the text is edited in the editor, not in the card)', () => {
     const h = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
-    const box = screen.getByLabelText('Note') as HTMLTextAreaElement
-    fireEvent.change(box, { target: { value: 'Check the contract #work #q4' } })
-    fireEvent.click(screen.getByText('Save'))
-    expect(h.onEdit).toHaveBeenCalledWith('Check the contract #work #q4')
-    cleanup()
-    const h2 = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: '   ' } })
-    expect((screen.getByText('Save').closest('button') as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByText('cancel'))
-    expect(h2.onEdit).not.toHaveBeenCalled()
-    expect(screen.getByText('Check the contract #work')).toBeTruthy()
+    expect(h.onEdit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('Note')).toBeNull()
   })
 
   it('asks before it deletes', () => {
@@ -115,22 +110,167 @@ describe('a note card', () => {
   })
 })
 
-describe('NewNote', () => {
-  it('saves what is written, and does not save an empty text', () => {
-    const onSave = vi.fn()
-    const onCancel = vi.fn()
+describe('a long note', () => {
+  const long: Note = { id: 'long', text: 'x '.repeat(500), createdAt: 1 }
+  const heights = { scrollHeight: 600 }
+  let spy: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    spy = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => heights.scrollHeight)
+  })
+  afterEach(() => spy.mockRestore())
+
+  it('is cut with Show more, opens, and closes again', () => {
+    setup({ note: long })
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
+    fireEvent.click(screen.getByText('Show more'))
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
+    fireEvent.click(screen.getByText('Show less'))
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
+  })
+
+  it('stays open when the list is drawn again', () => {
+    setup({ note: { ...long, id: 'again' } })
+    fireEvent.click(screen.getByText('Show more'))
+    cleanup()
+    setup({ note: { ...long, id: 'again' } })
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
+  })
+
+  it('is not cut by a few lines, and a short note has no button', () => {
+    heights.scrollHeight = 230
+    setup({ note: { ...long, id: 'barely' } })
+    expect(screen.queryByText('Show more')).toBeNull()
+    cleanup()
+    heights.scrollHeight = 40
+    setup()
+    expect(screen.queryByText('Show more')).toBeNull()
+    heights.scrollHeight = 600
+  })
+
+  it('is shown whole while a search is on', () => {
+    const handlers = {
+      onOpenSource: vi.fn(),
+      onStartChat: vi.fn(),
+      onCopy: vi.fn(),
+      onSaveFile: vi.fn(),
+      onEdit: vi.fn(),
+      onDelete: vi.fn(),
+    }
     render(
       <MantineProvider env="test">
-        <NewNote onSave={onSave} onCancel={onCancel} />
+        <NoteCard note={{ ...long, id: 'found' }} sourceExists showAll {...handlers} />
       </MantineProvider>
     )
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
+    expect(screen.queryByText('Show more')).toBeNull()
+  })
+})
+
+describe('the note editor', () => {
+  function open(initial = '', over: { onSave?: () => void; onCancel?: () => void } = {}) {
+    const onSave = over.onSave ?? vi.fn()
+    const onCancel = over.onCancel ?? vi.fn()
+    render(
+      <MantineProvider env="test">
+        <NoteEditor initial={initial} title="New note" onSave={onSave} onCancel={onCancel} />
+      </MantineProvider>
+    )
+    return { onSave, onCancel, box: screen.getByLabelText('Note') as HTMLTextAreaElement }
+  }
+
+  it('saves what is written, and does not save an empty or an unchanged text', () => {
+    const { onSave, box } = open()
     const save = screen.getByText('Save').closest('button') as HTMLButtonElement
     expect(save.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('New note'), { target: { value: 'Idea #work' } })
+    fireEvent.change(box, { target: { value: '   ' } })
+    expect(save.disabled).toBe(true)
+    fireEvent.change(box, { target: { value: 'Idea #work' } })
     expect(save.disabled).toBe(false)
     fireEvent.click(save)
     expect(onSave).toHaveBeenCalledWith('Idea #work')
+  })
+
+  it('an unchanged text cannot be saved either', () => {
+    const { box } = open('Same')
+    expect(box.value).toBe('Same')
+    expect((screen.getByText('Save').closest('button') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('leaves at once when nothing was changed, and asks first when something was', () => {
+    const a = open('Text')
     fireEvent.click(screen.getByText('cancel'))
-    expect(onCancel).toHaveBeenCalled()
+    expect(a.onCancel).toHaveBeenCalledTimes(1)
+    cleanup()
+    const b = open('Text')
+    fireEvent.change(b.box, { target: { value: 'Text changed' } })
+    fireEvent.click(screen.getByText('cancel'))
+    expect(b.onCancel).not.toHaveBeenCalled()
+    expect(screen.getByText('Discard the changes?')).toBeTruthy()
+    fireEvent.click(screen.getByText('Keep editing'))
+    expect(screen.queryByText('Discard the changes?')).toBeNull()
+    fireEvent.click(screen.getByText('cancel'))
+    fireEvent.click(screen.getByText('Discard'))
+    expect(b.onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves on Ctrl+S, leaves on Escape', () => {
+    const { onSave, onCancel, box } = open()
+    fireEvent.change(box, { target: { value: 'Draft' } })
+    fireEvent.keyDown(box, { key: 's', ctrlKey: true })
+    expect(onSave).toHaveBeenCalledWith('Draft')
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(screen.getByText('Discard the changes?')).toBeTruthy()
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it('the tools edit the selection (here without execCommand, so the text is set directly)', () => {
+    const { box } = open('say hello now')
+    box.setSelectionRange(4, 9)
+    fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+    expect(box.value).toBe('say **hello** now')
+    fireEvent.click(screen.getByRole('button', { name: 'List' }))
+    expect(box.value).toBe('- say **hello** now')
+    fireEvent.keyDown(box, { key: 'i', metaKey: true })
+    expect(box.value).toContain('*')
+  })
+
+  it('counts words and shows a preview that can be switched off', () => {
+    open('one two three')
+    expect(screen.getByTestId('note-words').textContent).toContain('3')
+    expect(screen.getByTestId('note-preview')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    expect(screen.queryByTestId('note-preview')).toBeNull()
+  })
+})
+
+describe('applyEdit', () => {
+  it('replaces only the part that differs, through the browser command when there is one', () => {
+    const el = document.createElement('textarea')
+    el.value = 'abc def ghi'
+    document.body.append(el)
+    const calls: [string, string | undefined][] = []
+    const exec = (command: string, value?: string) => {
+      calls.push([command, value])
+      return false
+    }
+    const set = vi.fn()
+    applyEdit(el, { text: 'abc **def** ghi', start: 6, end: 9 }, set, exec)
+    expect(calls).toEqual([['insertText', '**def**']])
+    // the command did not change the field, so the text is set directly
+    expect(set).toHaveBeenCalledWith('abc **def** ghi')
+    el.remove()
+  })
+
+  it('uses delete for a pure removal', () => {
+    const el = document.createElement('textarea')
+    el.value = 'abc **def** ghi'
+    document.body.append(el)
+    const calls: string[] = []
+    applyEdit(el, { text: 'abc  ghi', start: 4, end: 4 }, vi.fn(), (c) => {
+      calls.push(c)
+      return true
+    })
+    expect(calls).toEqual(['delete'])
+    el.remove()
   })
 })

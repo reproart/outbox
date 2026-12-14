@@ -1,24 +1,20 @@
-import { ActionIcon, Button, Flex, Paper, Text, Textarea, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Flex, Paper, Text, Tooltip } from '@mantine/core'
 import { displayName, tokenizeName } from '@shared/tags'
 import type { Note } from '@shared/notes'
-import {
-  IconCopy,
-  IconDeviceFloppy,
-  IconEdit,
-  IconExternalLink,
-  IconFileDownload,
-  IconMessagePlus,
-  IconTrash,
-} from '@tabler/icons-react'
-import { useState } from 'react'
+import { IconCopy, IconEdit, IconExternalLink, IconFileDownload, IconMessagePlus, IconTrash } from '@tabler/icons-react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { KnownImagesProvider } from '@/components/AnswerImage'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
-import Markdown, { BlockCodeCollapsedStateProvider } from '@/components/Markdown'
 import { useUIStore } from '@/stores/uiStore'
+import { NoteText } from './NoteText'
 
-/** No picture address is known to a note: one from the web is shown as its caption, as in any text that came from a model */
-const knownNothing = () => new Set<string>()
+/** A note taller than this (about eight lines) is shown cut, with "Show more" */
+export const COLLAPSED_PX = 216
+/** ...unless it is only a little taller: cutting a few lines is not worth a button */
+const COLLAPSE_SLACK_PX = 32
+
+/** The notes opened in full, kept while the app is open (the list is drawn again when the page is left and entered) */
+const openedNotes = new Set<string>()
 
 /** A note's action: the icon alone, named for a screen reader and by a hint on hover */
 function NoteAction(props: { icon: typeof IconCopy; label: string; onClick: () => void; color?: string }) {
@@ -45,29 +41,45 @@ export interface NoteCardProps {
   onStartChat: () => void
   onCopy: () => void
   onSaveFile: () => void
-  onEdit: (text: string) => void
+  /** the editor opens for this note */
+  onEdit: () => void
   onDelete: () => void
+  /** every note is shown in full (a search is on: what matched may be in the cut part) */
+  showAll?: boolean
 }
 
 /** A saved passage, with what can be done with it under it */
 export function NoteCard(props: NoteCardProps) {
   const { note } = props
   const { t } = useTranslation()
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(note.text)
+  const [expanded, setExpanded] = useState(openedNotes.has(note.id))
+  const [tall, setTall] = useState(false)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const tagFilter = useUIStore((s) => s.tagFilter)
   const toggleTag = useUIStore((s) => s.toggleTagFilter)
-  const tags = tokenizeName(note.text).filter((x) => x.type === 'tag')
+  // a tag written several times in a text is shown once
+  const tags = tokenizeName(note.text)
+    .filter((x) => x.type === 'tag')
+    .filter((x, i, all) => all.findIndex((y) => y.type === 'tag' && x.type === 'tag' && y.tag === x.tag) === i)
   const date = new Date(note.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-  const startEdit = () => {
-    setDraft(note.text)
-    setEditing(true)
-  }
-  const save = () => {
-    if (draft.trim()) props.onEdit(draft)
-    setEditing(false)
+  // whether the text is taller than the cut: measured after it is drawn, and again when its size changes (a picture loads)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the text changes
+  useLayoutEffect(() => {
+    const el = bodyRef.current
+    if (!el) return
+    const measure = () => setTall(el.scrollHeight > COLLAPSED_PX + COLLAPSE_SLACK_PX)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [note.text])
+  const cut = tall && !expanded && !props.showAll
+  const toggleExpanded = () => {
+    if (expanded) openedNotes.delete(note.id)
+    else openedNotes.add(note.id)
+    setExpanded(!expanded)
   }
 
   return (
@@ -94,26 +106,29 @@ export function NoteCard(props: NoteCardProps) {
           ))}
       </Flex>
 
-      {editing ? (
-        <Textarea
-          autosize
-          minRows={3}
-          maxRows={16}
-          value={draft}
-          onChange={(e) => setDraft(e.currentTarget.value)}
-          aria-label={t('Note') ?? 'Note'}
-        />
-      ) : (
-        <KnownImagesProvider known={knownNothing}>
-          <BlockCodeCollapsedStateProvider>
-            <div className="msg-content break-words">
-              <Markdown uniqueId={`note-${note.id}`}>{note.text}</Markdown>
-            </div>
-          </BlockCodeCollapsedStateProvider>
-        </KnownImagesProvider>
+      <div className="relative">
+        <div
+          ref={bodyRef}
+          style={cut ? { maxHeight: COLLAPSED_PX, overflow: 'hidden' } : undefined}
+          data-testid="note-body"
+          data-cut={cut ? 'true' : undefined}
+        >
+          <NoteText id={note.id} text={note.text} />
+        </div>
+        {cut && (
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-12"
+            style={{ background: 'linear-gradient(to bottom, transparent, var(--mantine-color-body))' }}
+          />
+        )}
+      </div>
+      {tall && !props.showAll && (
+        <Button size="compact-xs" variant="subtle" mt={4} onClick={toggleExpanded}>
+          {expanded ? t('Show less') : t('Show more')}
+        </Button>
       )}
 
-      {!editing && tags.length > 0 && (
+      {tags.length > 0 && (
         <Flex gap={6} wrap="wrap" mt={6}>
           {tags.map((tag, i) => (
             <button
@@ -130,22 +145,7 @@ export function NoteCard(props: NoteCardProps) {
       )}
 
       <Flex gap={2} wrap="wrap" mt="xs" align="center">
-        {editing ? (
-          <>
-            <Button
-              size="compact-xs"
-              variant="light"
-              leftSection={<ScalableIcon icon={IconDeviceFloppy} size={14} />}
-              onClick={save}
-              disabled={!draft.trim()}
-            >
-              {t('Save')}
-            </Button>
-            <Button size="compact-xs" variant="subtle" onClick={() => setEditing(false)}>
-              {t('cancel')}
-            </Button>
-          </>
-        ) : confirmDelete ? (
+        {confirmDelete ? (
           <>
             <Text size="xs" c="red" mr={4}>
               {t('Delete this note?')}
@@ -162,7 +162,7 @@ export function NoteCard(props: NoteCardProps) {
             <NoteAction icon={IconCopy} label={t('Copy')} onClick={props.onCopy} />
             <NoteAction icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
             <NoteAction icon={IconFileDownload} label={t('Save as file')} onClick={props.onSaveFile} />
-            <NoteAction icon={IconEdit} label={t('Edit')} onClick={startEdit} />
+            <NoteAction icon={IconEdit} label={t('Edit')} onClick={props.onEdit} />
             <NoteAction icon={IconTrash} label={t('Delete')} color="red" onClick={() => setConfirmDelete(true)} />
           </>
         )}
