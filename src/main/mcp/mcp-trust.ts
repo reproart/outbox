@@ -113,6 +113,12 @@ export class McpTrust {
     return folders.filter((f) => data.folders.includes(normalize(f)))
   }
 
+  /** The folders where the user let the Files tools change files, of those given (without asking) */
+  trustedWriteFolders(folders: string[]): string[] {
+    const data = this.load()
+    return folders.filter((f) => data.writeFolders.includes(normalize(f)))
+  }
+
   get shellAutoRun(): boolean {
     return this.load().shellAutoRun === true
   }

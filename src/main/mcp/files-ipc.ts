@@ -1,6 +1,8 @@
+import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { app, ipcMain } from 'electron'
-import { previewChange } from './files-server'
+import { listDocMaps, readDocMap, writeDocMap } from './doc-maps'
+import { FolderSandbox, previewChange } from './files-server'
 import { FilesUndo } from './files-undo'
 import { getSettings } from '../store-node'
 import { runSystemScript, ScriptApprovals, scriptHash } from '../skill-system-script'
@@ -41,7 +43,40 @@ function sharedFolder(): string | null {
   }
 }
 
+/** The folders of the Files tools that the user trusts: where maps are read (and, if allowed, written) */
+async function mapSandbox() {
+  const fileAccess = getSettings().mcp?.fileAccess
+  const folders = getMcpTrust().trustedFolders(fileAccess?.folders ?? [])
+  return { sandbox: await FolderSandbox.create(folders), folders }
+}
+
+/** The real paths of the trusted folders in which the user let the Files tools change files */
+async function writableRoots(folders: string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  if (!getSettings().mcp?.fileAccess?.allowWrite) return out
+  for (const folder of getMcpTrust().trustedWriteFolders(folders)) {
+    try {
+      out.add(await realpath(folder))
+    } catch {
+      // a folder that is gone
+    }
+  }
+  return out
+}
+
 export function registerFilesHandlers() {
+  // Core's document maps: only inside the folders the user trusts, only to `.rebox/maps/` (see doc-maps.ts)
+  ipcMain.handle('doc-map:write', async (_event, source: unknown, body: unknown) => {
+    if (typeof source !== 'string' || typeof body !== 'string') return { ok: false, error: 'Bad arguments.' }
+    const { sandbox, folders } = await mapSandbox()
+    const writable = await writableRoots(folders)
+    return writeDocMap(sandbox, (root) => writable.has(root), source, body)
+  })
+  ipcMain.handle('doc-map:read', async (_event, source: unknown) => {
+    if (typeof source !== 'string') return { exists: false, error: 'Bad arguments.' }
+    return readDocMap((await mapSandbox()).sandbox, source)
+  })
+  ipcMain.handle('doc-map:list', async () => listDocMaps((await mapSandbox()).sandbox))
   ipcMain.handle('skill-script:run-system', (_event, run: unknown) =>
     runSystemScript(run as never, {
       confirm: askToRunSkillScript,

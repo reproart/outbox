@@ -1588,5 +1588,8 @@
   "A tag you already use": "Тег, который вы уже используете",
   "A new tag": "Новый тег",
   "Add to the note": "Добавить в заметку",
-  "The text goes to the model \"{{model}}\", as a message does. A command works on the selection, or on the whole note.": "Текст уходит модели «{{model}}», как сообщение. Команда работает с выделенным или со всей заметкой."
+  "The text goes to the model \"{{model}}\", as a message does. A command works on the selection, or on the whole note.": "Текст уходит модели «{{model}}», как сообщение. Команда работает с выделенным или со всей заметкой.",
+  "Read document map": "Читать карту документа",
+  "List document maps": "Список карт документов",
+  "Write document map": "Записать карту документа"
 }

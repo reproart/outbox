@@ -9,6 +9,7 @@ import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
 import { type AppHelpAccess, APP_HELP_TOOL, getAppHelpToolSet } from '@/packages/model-calls/toolsets/app-help'
 import { ARTIFACT_TOOLS, type ArtifactsAccess, getArtifactsToolSet } from '@/packages/model-calls/toolsets/artifacts'
+import { DOC_MAP_TOOLS, type DocMapAccess, getDocMapToolSet } from '@/packages/model-calls/toolsets/doc-map'
 import { getTasksToolSet, TASK_TOOLS, type TasksAccess } from '@/packages/model-calls/toolsets/tasks'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
 import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
@@ -57,6 +58,8 @@ export interface BuildToolsOptions {
   skillsSource?: string
   /** The Core server's artifacts of this chat; unset: no such tools (Core is off, or nobody could see the result) */
   artifacts?: ArtifactsAccess
+  /** Core: maps of long documents from the shared folders; unset when there are none to offer */
+  docMaps?: DocMapAccess
   /** Core: the manual of the app as a search for the model */
   appHelp?: AppHelpAccess
   /** Core: scheduled tasks; unset for a message from Telegram, a task or the API, which may not make tasks */
@@ -118,6 +121,7 @@ export async function buildToolsForSession(
     notes,
     artifacts,
     appHelp,
+    docMaps,
     tasks: tasksAccess,
     readOnlyTools,
   } = options
@@ -280,6 +284,11 @@ export async function buildToolsForSession(
     instructions += helpToolSet.description
     tools = { ...tools, ...helpToolSet.tools }
   }
+  const docMapToolSet = toolsOk && docMaps ? getDocMapToolSet(docMaps) : null
+  if (docMapToolSet) {
+    instructions += docMapToolSet.description
+    tools = { ...tools, ...docMapToolSet.tools }
+  }
   const tasksToolSet = toolsOk && tasksAccess ? getTasksToolSet(tasksAccess) : null
   if (tasksToolSet) {
     instructions += tasksToolSet.description
@@ -306,9 +315,9 @@ export async function buildToolsForSession(
   // The agent works with the same tools but without the conversation (so no chat history tools)
   const agentTools: ToolSet = { ...tools }
   for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
-  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
+  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, ...DOC_MAP_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
   let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
-  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet]) {
+  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, docMapToolSet]) {
     if (set) agentInstructions = agentInstructions.replace(set.description, '')
   }
   const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)

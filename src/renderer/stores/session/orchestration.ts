@@ -20,6 +20,7 @@ import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { mergeSkills } from '@shared/skills'
 import { getNotes } from '@/hooks/useNotes'
 import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
+import { docMapAccessFor } from '@/packages/core/doc-map-access'
 import { tasksAccess } from '@/packages/core/tasks-access'
 import { contentsFor, helpForModel } from '@/manual/help'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
@@ -270,6 +271,16 @@ export async function orchestrateGeneration(
       appHelp: coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers)
         ? { search: (query) => helpForModel(query), contents: contentsFor }
         : undefined,
+      // Core: maps of long documents from the shared folders (written only where the user allowed changes, and not for
+      // a message that nobody watches)
+      docMaps: docMapAccessFor({
+        enabledBuiltinServers: globalSettings.mcp?.enabledBuiltinServers,
+        chatServers: settings.mcpServers,
+        folders: globalSettings.mcp?.fileAccess?.folders,
+        allowWrite: globalSettings.mcp?.fileAccess?.allowWrite,
+        restricted: !!(answeredUserMessage?.telegram || answeredUserMessage?.scheduled || answeredUserMessage?.api),
+        desktop: platform.type === 'desktop',
+      }),
       // Core: tasks that the model makes need the user's yes, and not from a message that no one is there to watch
       tasks:
         coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
