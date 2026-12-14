@@ -50,12 +50,14 @@ describe('a skill script in the sandbox', () => {
     expect(res.error ?? '').toMatch(/not defined|ReferenceError|TypeError/)
   })
 
+  // Each of the two scripts may run its full 5 s before the deadline stops it, and QuickJS (wasm) is loaded the first
+  // time here: about 9 s on a quiet machine, and over 20 s on a loaded CI runner (this test timed out there twice).
   it('is stopped when it runs too long, and when it runs out of memory', async () => {
     const slow = await run('while (true) {}')
     expect(slow.error).toMatch(/longer than 5 s/)
     const big = await run('const a = []; while (true) a.push("x".repeat(1e6))')
     expect(big.error).toMatch(/out of memory|longer than/)
-  }, 20_000)
+  }, 60_000)
 
   it('reports an error in the script as an error, with what it printed before', async () => {
     const res = await run('console.log("before"); throw new Error("bad input")')
