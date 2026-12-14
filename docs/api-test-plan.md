@@ -210,7 +210,7 @@ Core must be on (the default of a new profile; in an old one: hammer menu → Co
 | AR7 | `GET …/artifacts/zz`; `GET …/artifacts/{id}?version=99`; `GET /v1/chats/zz/artifacts` | `404` `artifact_not_found`; `404` `version_not_found`; `404` `chat_not_found` |
 | AR8 | create 31 artifacts in a chat (a loop; at most 20 answers a minute are allowed, so wait and retry on `429`) | the 31st call's result has an `error` that says the chat already has 30; the list still has 30 |
 | AR9 | turn Core off (hammer menu, or take `core` out of the enabled built-in servers), `say`, `lastreq` | no `## Artifacts` section and no `artifact_*` tools; the artifacts already made are still listed |
-| AR10 | a message with `"copilot"` whose profile leaves Core out (needs a copilot with such a profile; the API cannot make or list copilots yet, section 10: skip when there is none) | no `artifact_*` tools |
+| AR10 | a message with `"copilot"` that names a copilot **with a profile** (Copilots → edit → *Tool servers (MCP)*): first one set to **No tool servers at all**, then one that has a list of servers **without Core** | in both cases no `artifact_*`, `app_help` or `task_*` tools and none of the three Core sections in the tail. A copilot **without a profile** (only name and prompt) leaves the chat's tools as they are: the `artifact_*` tools are there. The API cannot make or list copilots yet (section 10): make them in the window, or skip |
 | AR11 | `say` a create with `"kind":"pdf"` | the reply text begins `TOOL-RESULT-SEEN: Invalid input for tool artifact_create`; nothing is added |
 | AR12 | `DELETE` the chat | its artifacts go with it (`GET …/artifacts` → `404`) |
 
