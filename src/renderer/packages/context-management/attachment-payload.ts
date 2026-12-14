@@ -16,6 +16,8 @@ export interface AttachmentWrapperSuffixParams {
   previewLines?: number
   totalLines?: number
   fileKey?: string
+  /** the outline of the file (see shared/context/outline.ts), when it has one */
+  outline?: string
 }
 
 export interface SelectMessagesForSendContextParams {
@@ -41,11 +43,14 @@ export function buildAttachmentWrapperPrefix(params: AttachmentWrapperPrefixPara
 }
 
 export function buildAttachmentWrapperSuffix(params: AttachmentWrapperSuffixParams): string {
-  const { isTruncated, previewLines, totalLines, fileKey } = params
+  const { isTruncated, previewLines, totalLines, fileKey, outline } = params
 
   let suffix = '</FILE_CONTENT>\n'
 
   if (isTruncated && previewLines !== undefined && totalLines !== undefined && fileKey !== undefined) {
+    if (outline) {
+      suffix += `<OUTLINE>Where the parts of the file begin after the preview (read one with read_file and this lineOffset):\n${outline}\n</OUTLINE>\n`
+    }
     suffix += `<TRUNCATED>Content truncated. Showing first ${previewLines} of ${totalLines} lines. Use read_file or search_file_content tool with FILE_KEY="${fileKey}" to read more content.</TRUNCATED>\n`
   }
 

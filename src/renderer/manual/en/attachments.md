@@ -9,6 +9,10 @@ Use **+** next to the input: **Select File**, **Attach Image**, **Attach Link**.
 - **Word, Excel, PowerPoint and EPUB** are converted to text.
 - **Not supported**: archives, audio, video, binary files and Apple iWork (Pages, Keynote): export them to PDF or Office format first.
 
+### Long files
+
+A text file of up to 500 lines goes to the model whole. A longer one is shown to it **cut**: the first 100 lines, and the model reads on with its file tools (`read_file`, `search_file_content`). So that it does not have to page through, a cut file also carries an **outline**: where its parts begin after the preview (Markdown headings, lines like *Chapter 3* or *Глава II*, numbered titles such as *2.1 Methods*, a line of capitals standing alone), each with the offset to read from. A file with fewer than three such places has no outline. A very large file is indexed for retrieval instead (about 256 KB of text and more, when a local embedding model is installed).
+
 ### Tables in a PDF
 
 Rebox rebuilds tables from the positions of the text: header, columns (numbers right-aligned), empty cells, cells that wrap onto several lines and two-level headers. When it is **not sure**, it does not pretend: the table is written as plain rows with cells separated by `|` and a note for the model saying that a value may not belong to the column it appears under. A block of numbers that looks like a table that was not recognized gets a note too. Tables that only look like tables because of lines drawn around them, or that go over several pages, may still come out as separate or plain tables: check important numbers against the PDF.

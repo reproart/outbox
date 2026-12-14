@@ -1,4 +1,5 @@
 import type { CompactionPoint, Message, MessageContentParts } from '../types'
+import { outlineFor } from './outline'
 import type { AttachmentResolver, ContextBuilderOptions } from './types'
 
 const MAX_INLINE_FILE_LINES = 500
@@ -306,6 +307,11 @@ function buildAttachment(params: AttachmentParams): string {
 
   let suffix = '</FILE_CONTENT>\n'
   if (shouldTruncate) {
+    // where the parts of the file begin after the preview, so that the model can go to one (see outline.ts)
+    const outline = outlineFor(key, lines, PREVIEW_LINES)
+    if (outline) {
+      suffix += `<OUTLINE>Where the parts of the file begin after the preview (read one with read_file and this lineOffset):\n${outline}\n</OUTLINE>\n`
+    }
     suffix += `<TRUNCATED>Content truncated. Showing first ${PREVIEW_LINES} of ${fileLines} lines. Use read_file or search_file_content tool with FILE_KEY="${key}" to read more content.</TRUNCATED>\n`
   }
   suffix += '</ATTACHMENT_FILE>\n'

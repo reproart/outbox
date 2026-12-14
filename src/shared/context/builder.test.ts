@@ -363,6 +363,60 @@ describe('buildContext', () => {
       expect(text).toContain('Use read_file or search_file_content tool')
     })
 
+    it('gives a cut file the outline of where its parts begin, with the offset read_file needs', async () => {
+      const body: string[] = []
+      for (let i = 1; i <= 12; i++) body.push(`## Part ${i}`, '', ...Array(60).fill(`text of part ${i}`), '')
+      const resolver = createMockResolver(new Map([['outline-key', body.join('\n')]]))
+      const messages: Message[] = [
+        createMessage({
+          id: '1',
+          role: 'user',
+          contentParts: [{ type: 'text', text: 'Check file' }],
+          files: [{ id: 'f', name: 'book.md', fileType: 'text/markdown', storageKey: 'outline-key' }],
+        }),
+      ]
+      const result = await buildContext(messages, { attachmentResolver: resolver, modelSupportToolUseForFile: true })
+      const text = (result[0].contentParts.find((p) => p.type === 'text') as { text: string }).text
+      expect(text).toContain('<OUTLINE>')
+      // Part 5 is where it is in the file: read_file starts at lineOffset (0 is the first line)
+      const lines = body.join('\n').split('\n')
+      const at = lines.indexOf('## Part 5')
+      expect(text).toContain(`- ## Part 5 (lineOffset=${at})`)
+      // the parts already in the preview are not listed again
+      expect(text).not.toContain('## Part 1 (lineOffset')
+      // the outline comes before the note on the cut
+      expect(text.indexOf('<OUTLINE>')).toBeLessThan(text.indexOf('<TRUNCATED>'))
+    })
+
+    it('gives no outline to a cut file without parts, to a short file, or when tools are not used for files', async () => {
+      const plain = Array(600).fill('Line of content').join('\n')
+      const short = ['# A', '', 'x', '', '# B', '', 'y', '', '# C'].join('\n')
+      const headed = Array.from({ length: 40 }, (_, i) => `# H${i}\n\n${'t\n'.repeat(20)}`).join('\n')
+      const resolver = createMockResolver(
+        new Map([
+          ['plain', plain],
+          ['short', short],
+          ['headed', headed],
+        ])
+      )
+      const ask = async (key: string, tools: boolean) => {
+        const m: Message[] = [
+          createMessage({
+            id: key,
+            role: 'user',
+            contentParts: [{ type: 'text', text: 'Check' }],
+            files: [{ id: key, name: `${key}.md`, fileType: 'text/markdown', storageKey: key }],
+          }),
+        ]
+        const r = await buildContext(m, { attachmentResolver: resolver, modelSupportToolUseForFile: tools })
+        return (r[0].contentParts.find((p) => p.type === 'text') as { text: string }).text
+      }
+      expect(await ask('plain', true)).not.toContain('<OUTLINE>')
+      expect(await ask('short', true)).not.toContain('<OUTLINE>')
+      expect(await ask('headed', false)).not.toContain('<OUTLINE>')
+      expect(await ask('headed', true)).toContain('<OUTLINE>')
+    })
+
     it('should not truncate when modelSupportToolUseForFile is false', async () => {
       const largeContent = Array(600).fill('Line').join('\n')
       const resolver = createMockResolver(new Map([['file-key', largeContent]]))

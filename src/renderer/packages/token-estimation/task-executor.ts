@@ -1,3 +1,4 @@
+import { outlineFor } from '@shared/context/outline'
 import type { Session } from '@shared/types'
 import { getMessageText } from '@shared/utils/message'
 import { getLogger } from '@/lib/utils'
@@ -190,6 +191,7 @@ async function executeAttachmentTask(task: ComputationTask): Promise<TaskResult>
     previewLines: contentMode === 'preview' ? PREVIEW_LINES : undefined,
     totalLines: contentMode === 'preview' ? lineCount : undefined,
     fileKey: contentMode === 'preview' ? fileKey : undefined,
+    outline: contentMode === 'preview' ? outlineFor(fileKey, lines, PREVIEW_LINES) : undefined,
   })
 
   const model = getTokenModel(tokenizerType)
