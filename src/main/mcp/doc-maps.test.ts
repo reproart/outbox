@@ -71,6 +71,17 @@ describe('writing a map', () => {
     expect(await writeDocMap(sandbox, allowed, 'reports', 'x')).toMatchObject({ ok: false })
   })
 
+  it('takes two writes of the same document at once, leaving no temporary file behind', async () => {
+    const both = await Promise.all([
+      writeDocMap(sandbox, allowed, 'reports/q1.txt', 'first'),
+      writeDocMap(sandbox, allowed, 'reports/q1.txt', 'second'),
+    ])
+    expect(both.map((r) => r.ok)).toEqual([true, true])
+    const files = await fs.readdir(path.join(shared, '.rebox', 'maps'))
+    expect(files).toHaveLength(1)
+    expect(files[0].endsWith('.md')).toBe(true)
+  })
+
   it('does not follow a link of .rebox that leads out of the shared folder', async () => {
     await fs.symlink(outside, path.join(shared, '.rebox'))
     const res = await writeDocMap(sandbox, allowed, 'reports/q1.txt', 'x')
@@ -125,5 +136,17 @@ describe('listing maps', () => {
       ['reports/q1.txt', true, 1],
     ])
     expect(await listDocMaps(await FolderSandbox.create([outside]))).toEqual([])
+  })
+
+  it('leaves out a map that names a document outside its shared folder', async () => {
+    // a map edited by hand can name any path: it must not be looked at (even a stat says a file is there)
+    const dir = path.join(shared, '.rebox', 'maps')
+    await fs.mkdir(dir, { recursive: true })
+    const header = (source: string) =>
+      `---\nsource: ${source}\nsize: 10\nmtimeMs: 1\nmade: 2026-12-01T10:00:00.000Z\nnote: x\n---\n\nbody\n`
+    await fs.writeFile(path.join(dir, 'up.111111.md'), header('../../outside/secret.txt'))
+    await fs.writeFile(path.join(dir, 'abs.222222.md'), header(path.join(outside, 'secret.txt')))
+    await writeDocMap(sandbox, allowed, 'reports/q1.txt', 'a')
+    expect((await listDocMaps(sandbox)).map((m) => m.source)).toEqual(['reports/q1.txt'])
   })
 })
