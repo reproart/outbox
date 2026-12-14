@@ -87,7 +87,11 @@ export async function initLocalApi() {
     deleteChat: (chatId) => chatStore.deleteSession(chatId),
     deleteNote: notes.deleteApiNote,
     getSettings: () => settingsStore.getState() as unknown as Record<string, unknown>,
-    setSettings: (patch) => settingsStore.setState(patch as never),
+    // null puts a choice back to "not chosen": the key is unset
+    setSettings: (patch) =>
+      settingsStore.setState(
+        Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null ? undefined : v])) as never
+      ),
     listTasks: tasksApi.getTasks,
     runTask: async (id) => {
       if (!(await tasksApi.getTasks()).some((t) => t.id === id)) return 'missing'

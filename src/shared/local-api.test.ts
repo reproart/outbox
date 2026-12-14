@@ -18,6 +18,14 @@ describe('cleanApiSettings', () => {
     }
   })
 
+  it('lets the new-chat web search be put back to "not chosen" with null, and no other key', () => {
+    expect(cleanApiSettings({ newChatsWebSearch: null })).toEqual({ ok: true, patch: { newChatsWebSearch: null } })
+    expect(cleanApiSettings({ newChatsWebSearch: false }).ok).toBe(true)
+    expect(cleanApiSettings({ newChatsWebSearch: 'yes' }).ok).toBe(false)
+    expect(cleanApiSettings({ notesForModel: null }).ok).toBe(false)
+    expect(cleanApiSettings({ chatMemory: null }).ok).toBe(false)
+  })
+
   it('refuses a value that does not fit, and nothing at all', () => {
     expect(cleanApiSettings({ chatMemory: 'sometimes' }).ok).toBe(false)
     expect(cleanApiSettings({ notesForModel: 'yes' }).ok).toBe(false)

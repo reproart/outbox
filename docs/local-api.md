@@ -214,7 +214,7 @@ Read and change the settings that decide **how the model is prompted and what it
 }
 ```
 
-`chatMemory` is `off`, `chat` or `all`; `toolResultsInHistory` is `turn` or `always`; the rest are `true` or `false` (`newChatsWebSearch` is `null` until it is chosen). `PUT` takes any of these keys and returns all of them as they are now; another key, or a value that does not fit, is `400` with the allowed ones named. A change applies to the next answer.
+`chatMemory` is `off`, `chat` or `all`; `toolResultsInHistory` is `turn` or `always`; the rest are `true` or `false` (`newChatsWebSearch` is `null` until it is chosen, and `PUT` accepts `null` to put it back to that). `PUT` takes any of these keys and returns all of them as they are now; another key, or a value that does not fit, is `400` with the allowed ones named. A change applies to the next answer.
 
 ### `GET /v1/tasks`, `POST /v1/tasks/{id}/run`
 

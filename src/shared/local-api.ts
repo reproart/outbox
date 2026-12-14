@@ -82,17 +82,18 @@ export const LOCAL_API_MAX_TEXT = 100_000
  * The settings a program may read and change through the API: how the model is prompted and what it may look up. Never a
  * key, a folder, a provider or anything that opens the computer further. Each key: its allowed values.
  */
-export const LOCAL_API_SETTINGS: Record<string, readonly string[] | 'boolean'> = {
+export const LOCAL_API_SETTINGS: Record<string, readonly string[] | 'boolean' | 'boolean-or-null'> = {
   chatMemory: ['off', 'chat', 'all'],
   notesForModel: 'boolean',
-  newChatsWebSearch: 'boolean',
+  // null: "not chosen yet" (what GET shows until it is chosen), so that a program can put it back as it was
+  newChatsWebSearch: 'boolean-or-null',
   workingRules: 'boolean',
   visualHints: 'boolean',
   injectDefaultMetadata: 'boolean',
   toolResultsInHistory: ['turn', 'always'],
 }
 
-export type LocalApiSettingsPatch = Record<string, string | boolean>
+export type LocalApiSettingsPatch = Record<string, string | boolean | null>
 
 /** The patch if every key is allowed and its value fits; the reason otherwise. An empty patch is refused. */
 export function cleanApiSettings(
@@ -111,10 +112,14 @@ export function cleanApiSettings(
     }
     if (allowed === 'boolean') {
       if (typeof value !== 'boolean') return { ok: false, message: `"${key}" must be true or false.` }
+    } else if (allowed === 'boolean-or-null') {
+      if (typeof value !== 'boolean' && value !== null) {
+        return { ok: false, message: `"${key}" must be true, false or null (not chosen).` }
+      }
     } else if (typeof value !== 'string' || !allowed.includes(value)) {
       return { ok: false, message: `"${key}" must be one of: ${allowed.join(', ')}.` }
     }
-    patch[key] = value as string | boolean
+    patch[key] = value as string | boolean | null
   }
   if (Object.keys(patch).length === 0) return { ok: false, message: 'Nothing to change.' }
   return { ok: true, patch }

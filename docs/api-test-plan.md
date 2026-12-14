@@ -14,6 +14,8 @@ What the API cannot reach is listed in section 10.
 1. **A separate profile.** Copy a profile or make a new one; never point the plan at the user's own. In it, by hand and once:
    - a provider **OpenAI-compatible** (type OpenAI) with the API host `http://127.0.0.1:8899` and a model named `fake` (any key), set as **Default Models → chat model**;
    - **Settings → MCP → Files**: one folder, `/tmp/rebox-plan` (the tests read a big file there); *Allow changes* on;
+   - **Settings → Chat Settings → Default Settings for New Conversation → Prompt**: any short text (for example `You are a test assistant.`), so that the request has a system message for C5;
+   - Core on (hammer menu of the input box; it is on in a new profile) for AR and CT;
    - Local API on (or start Rebox with the variables below).
    The prompt and memory settings are set through the API in step 5 (`PUT /v1/settings`), so there is nothing to click for them.
 2. **The files.** `mkdir -p /tmp/rebox-plan && python3 -c "open('/tmp/rebox-plan/big.txt','w').write(('a line of a long document about hosting plans. '*40+'\n')*12)"` (about 26 KB: over the limit after which a tool result is replaced by a note in later turns).
@@ -21,7 +23,7 @@ What the API cannot reach is listed in section 10.
 4. **Rebox with the API and the debug endpoint on.**
    `REBOX_API=1 REBOX_API_DEBUG=1 REBOX_API_PORT=47831 rebox --user-data-dir=<profile>`
    (`REBOX_API_DEBUG=1` is what turns `/v1/debug/last-request` on.) Wait until `GET /v1/status` answers.
-5. **Address and token.** Read them from `<profile>/local-api.json` (`url`, `token`). Never print the token in the report. Then put the settings of the plan in force: `PUT /v1/settings` `{"chatMemory":"all","notesForModel":true,"workingRules":true,"visualHints":true,"injectDefaultMetadata":true,"toolResultsInHistory":"turn"}` and expect `200` with those values. Remember the values `GET /v1/settings` showed before, and put them back at the end (DL9).
+5. **Address and token.** Read them from `<profile>/local-api.json` (`url`, `token`). Never print the token in the report. Then put the settings of the plan in force: `PUT /v1/settings` `{"chatMemory":"all","notesForModel":true,"workingRules":true,"visualHints":true,"injectDefaultMetadata":true,"toolResultsInHistory":"turn"}` and expect `200` with those values. Remember the values `GET /v1/settings` showed before, and put them back at the end (DL9); `newChatsWebSearch` is `null` until it was chosen, and `null` puts it back.
 
 Helpers (bash; `python3` for JSON):
 
@@ -86,10 +88,10 @@ Use `lastreq`. Each request has `tail` (the per-request block), `tools` (name, d
 | T3 | `tail` | contains `## Reading long material` and `read_tool_result brings it back, but that costs time` |
 | T4 | the last user message in `messages` | its content has the tail as **its own text part**, which **ends with** `\n\n---\n\n`, placed before the part with the words you sent |
 | T5 | `GET …/messages` of the chat | **no** message contains `Working rules` or `Current date and time` (the tail is never saved) |
-| T6 | `tools` of a request from the API | the names include the **read-only** Files tools (`mcp__files__read_file`, `…list_directory`, `…search_files`) and the memory tools (`search_other_chats`, `search_notes`, `read_tool_result`, `delegate_task`); **no name matches** `write\|edit\|move\|create\|delete\|run_script\|run_command\|shell` (a message from the API runs without Shell and without changing files) |
+| T6 | `tools` of a request from the API | the names include the **read-only** Files tools (`mcp__files__read_file`, `…list_directory`, `…search_files`) and the memory tools (`search_other_chats`, `search_notes`, `read_tool_result`, `delegate_task`); **no name matches** `write\|edit\|move\|create\|delete\|run_script\|run_command\|shell` **apart from the Core artifact tools** (`artifact_create`, `artifact_edit`: they write only into the chat), and no `task_create` / `task_update` (a message from the API runs without Shell, without changing files and without making tasks) |
 | T7 | `tools[].description` of Rebox's own tools (the names without the `mcp__` prefix) | each is short (at most 300 characters) and says nothing that changes with the chat: no model name, no date, no count of messages, chats or knowledge bases. Exactly: `delegate_task` = `Hand a self-contained task to an agent with a clean context; returns its report.`; `read_tool_result` = `Read the full result of an earlier tool call by its id.`. That they do not change is checked by C2 and C3 |
 | T8 | `tools` for a new chat | has **no** `web_search` and no `parse_link` (web search is off in new chats unless *Web search on in new chats* is set) |
-| T9 | `provider` and `model` | `openai` and `fake` |
+| T9 | `provider` and `model` | `model` is `fake`; `provider` is the id of the provider that was set up (`openai` for the built-in OpenAI provider, an id like `custom-provider-…` for a custom OpenAI-compatible one) |
 
 ## 6. C: the prompt cache
 
@@ -189,7 +191,7 @@ Start with a chat made through the API (`newchat`); the API may change and delet
 | DL4 | `DELETE /v1/notes/{id}` of a note written by hand | `403` `not_created_by_api`; `404` `note_not_found` for an unknown id |
 | DL9 | at the end: `PUT /v1/settings` with the values remembered in Setup 5 | `200`, and `GET` shows them |
 | TK1 | `GET /v1/tasks` | `200`, an array; each task has `id`, `name`, `enabled`, `schedule`, `nextRunAt` |
-| TK2 | `POST /v1/tasks/{id}/run` of a task with Telegram off | `200` with `lastRun.status` `done` (the fake model answers) and `lastRun.sessionId`; the chat of that run is in `GET /v1/chats` |
+| TK2 | `POST /v1/tasks/{id}/run` of a task with Telegram off and **no chat of its own** (`chatId: null`) | `200` with `lastRun.status` `done` (the fake model answers) and `lastRun.sessionId`; the chat of that run is in `GET /v1/chats`. A task bound to a chat runs in **that** chat and adds its exchange there (do not point it at a chat you care about) |
 | TK3 | `POST /v1/tasks/{id}/run` for an id that does not exist; and while another run is going | `404` `task_not_found`; `409` `task_busy` |
 | TK4 | the request of the run (`lastreq`) | its user message is marked `scheduled`, and the `tools` have no write or shell tool (as T6) |
 
@@ -204,12 +206,12 @@ Core must be on (the default of a new profile; in an old one: hammer menu → Co
 | AR3 | `GET …/artifacts/{id}` | `content` is exactly the text sent; `versions` has `[{n:1}]` |
 | AR4 | `say` `[[tool:artifact_edit:{"id":"<id>","edits":[{"old_text":"Hi","new_text":"Hello"}],"note":"greeting"}]]`; get again | `version:2`, the content has `<h1>Hello</h1>`; `versions` has the note `greeting`; `?version=1` still gives `<h1>Hi</h1>` |
 | AR5 | edit with an `old_text` that is not in the text; then one that occurs twice | the reply shows `error` naming the reason ("not found" / "more than once"); the version number does not change |
-| AR6 | `say` `[[tool:artifact_read:{}]]` | the reply is the list; with `{"id":"<id>"}` it holds the content |
+| AR6 | `say` `[[tool:artifact_read:{}]]` | the reply begins `TOOL-RESULT-SEEN: {"artifacts":[{"id":` (the fake shows 60 characters of the result; the whole result is in the fake's log, `FAKE_OPENAI_LOG`); with `{"id":"<id>"}` the log's result holds `"content":` with the text |
 | AR7 | `GET …/artifacts/zz`; `GET …/artifacts/{id}?version=99`; `GET /v1/chats/zz/artifacts` | `404` `artifact_not_found`; `404` `version_not_found`; `404` `chat_not_found` |
 | AR8 | create 31 artifacts in a chat (a loop; at most 20 answers a minute are allowed, so wait and retry on `429`) | the 31st call's result has an `error` that says the chat already has 30; the list still has 30 |
 | AR9 | turn Core off (hammer menu, or take `core` out of the enabled built-in servers), `say`, `lastreq` | no `## Artifacts` section and no `artifact_*` tools; the artifacts already made are still listed |
-| AR10 | a message with `"copilot"` whose profile leaves Core out | no `artifact_*` tools |
-| AR11 | `say` a create with `"kind":"pdf"` | the reply text begins `Invalid input for tool artifact_create`; nothing is added |
+| AR10 | a message with `"copilot"` whose profile leaves Core out (needs a copilot with such a profile; the API cannot make or list copilots yet, section 10: skip when there is none) | no `artifact_*` tools |
+| AR11 | `say` a create with `"kind":"pdf"` | the reply text begins `TOOL-RESULT-SEEN: Invalid input for tool artifact_create`; nothing is added |
 | AR12 | `DELETE` the chat | its artifacts go with it (`GET …/artifacts` → `404`) |
 
 The panel itself (it opens on a new artifact, hides with its cross, opens again from the header, shows an older version) is a window matter: check it by hand or with the browser protocol, see section 10.
@@ -218,7 +220,7 @@ The panel itself (it opens on a new artifact, hides with its cross, opens again 
 
 | ID | Do | Expect |
 |---|---|---|
-| CT1 | `say` `[[tool:app_help:{"query":"how do I link Telegram"}]]` | the reply text begins `{"sections":[{"page":"Telegram","section":"Set it up"` (the first section is of the Telegram page) |
+| CT1 | `say` `[[tool:app_help:{"query":"how do I link Telegram"}]]` | the reply text begins `TOOL-RESULT-SEEN: {"sections":[{"page":"Telegram","section":"Set it up"` (the first section is of the Telegram page; the whole result is in the fake's log) |
 | CT2 | the same in Russian: `{"query":"как подключить телеграм"}` | the first section is again of the Telegram page, with Russian text |
 | CT3 | `app_help` with `{"query":"zzqqxx"}` | `{"sections":[],"note":…,"pages":[…]}` with the page titles |
 | CT4 | `lastreq` after any API message | the tail has `## Questions about Rebox itself` and the tools have `app_help`; **no** `## Scheduled tasks` section and **no** `task_create` or `task_list` (a message from the API may not make tasks) |

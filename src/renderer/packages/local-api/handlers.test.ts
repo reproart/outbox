@@ -388,10 +388,12 @@ describe('settings and tasks', () => {
     const set = await t.handle('settings.set', { chatMemory: 'all', notesForModel: true })
     expect(set).toMatchObject({ ok: true, result: { chatMemory: 'all', notesForModel: true } })
     expect(t.deps.setSettings).toHaveBeenCalledWith({ chatMemory: 'all', notesForModel: true })
+    expect(await t.handle('settings.set', { newChatsWebSearch: null })).toMatchObject({ ok: true })
+    expect(t.deps.setSettings).toHaveBeenLastCalledWith({ newChatsWebSearch: null })
     expect(await t.handle('settings.set', { apiKey: 'x' })).toMatchObject({ error: { status: 400 } })
     expect(await t.handle('settings.set', { chatMemory: 'sometimes' })).toMatchObject({ error: { status: 400 } })
     expect(await t.handle('settings.set', {})).toMatchObject({ error: { status: 400 } })
-    expect(t.deps.setSettings).toHaveBeenCalledTimes(1)
+    expect(t.deps.setSettings).toHaveBeenCalledTimes(2)
   })
 
   it('lists the tasks, and runs one at once', async () => {

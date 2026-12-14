@@ -36,7 +36,7 @@ export interface HandlerDeps {
   deleteChat(chatId: string): Promise<void>
   deleteNote(id: string): Promise<'deleted' | 'not_found' | 'not_api'>
   getSettings(): Record<string, unknown>
-  setSettings(patch: Record<string, string | boolean>): void
+  setSettings(patch: Record<string, string | boolean | null>): void
   listTasks(): Promise<ScheduledTask[]>
   runTask(id: string): Promise<'ran' | 'busy' | 'missing'>
   onReplyDone(listener: (reply: ReplyDone) => void): () => void
