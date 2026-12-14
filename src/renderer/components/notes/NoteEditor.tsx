@@ -1,4 +1,5 @@
 import { ActionIcon, Button, Flex, Text, Tooltip } from '@mantine/core'
+import { appendTags } from '@shared/note-ai'
 import {
   cycleHeading,
   type EditState,
@@ -21,6 +22,7 @@ import {
   IconListNumbers,
   IconQuote,
   IconSourceCode,
+  IconSparkles,
   IconStrikethrough,
   IconTable,
 } from '@tabler/icons-react'
@@ -28,6 +30,8 @@ import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
+import { NoteAiPanel, type NoteAiSource } from './NoteAiPanel'
 import { NoteText } from './NoteText'
 
 /**
@@ -85,8 +89,10 @@ export function NoteEditor(props: {
   initial: string
   /** what the note is: its date and the chat it came from, or "New note" */
   title: ReactNode
-  /** next to the buttons: what else the editor offers (the commands for the model) */
+  /** next to the buttons: what else the editor offers */
   extra?: ReactNode
+  /** the model's commands and tags; without it the editor has no AI button */
+  ai?: NoteAiApi
   onSave: (text: string) => void
   onCancel: () => void
 }) {
@@ -95,6 +101,7 @@ export function NoteEditor(props: {
   const [draft, setDraft] = useState(props.initial)
   const [preview, setPreview] = useState(!isSmallScreen)
   const [confirming, setConfirming] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const dirty = draft !== props.initial
   const canSave = draft.trim() !== '' && dirty
@@ -132,6 +139,49 @@ export function NoteEditor(props: {
     }
   }
 
+  const getSource = (): NoteAiSource => {
+    const el = ref.current
+    const value = el?.value ?? draft
+    const start = el?.selectionStart ?? 0
+    const end = el?.selectionEnd ?? 0
+    return start !== end
+      ? { text: value.slice(start, end), start, end, scope: 'selection' }
+      : { text: value, start: 0, end: value.length, scope: 'note' }
+  }
+  /** the text the command was run on is still where it was */
+  const stillThere = (source: NoteAiSource) =>
+    !!ref.current && ref.current.value.slice(source.start, source.end) === source.text
+  const replaceWith = (source: NoteAiSource, result: string) => {
+    const el = ref.current
+    if (!el || !stillThere(source)) return false
+    const v = el.value
+    applyEdit(
+      el,
+      {
+        text: v.slice(0, source.start) + result + v.slice(source.end),
+        start: source.start,
+        end: source.start + result.length,
+      },
+      setDraft
+    )
+    return true
+  }
+  const insertBelow = (source: NoteAiSource, result: string) => {
+    const el = ref.current
+    if (!el || !stillThere(source)) return false
+    const v = el.value
+    const at = source.end
+    const added = `\n\n${result}`
+    applyEdit(el, { text: v.slice(0, at) + added + v.slice(at), start: at + 2, end: at + added.length }, setDraft)
+    return true
+  }
+  const addTags = (tags: string[]) => {
+    const el = ref.current
+    if (!el) return
+    const next = appendTags(el.value, tags)
+    applyEdit(el, { text: next, start: next.length, end: next.length }, setDraft)
+  }
+
   const words = wordCount(draft)
 
   return (
@@ -139,6 +189,20 @@ export function NoteEditor(props: {
       <Flex align="center" gap="xs" px="md" py={8} className="flex-none">
         <div className="min-w-0 flex-1">{props.title}</div>
         {props.extra}
+        {props.ai && (
+          <Tooltip label={t('Commands for the model')} withArrow openDelay={400}>
+            <ActionIcon
+              variant={aiOpen ? 'light' : 'subtle'}
+              color={aiOpen ? undefined : 'chatbox-tertiary'}
+              size="md"
+              aria-label={t('Commands for the model') ?? 'Commands for the model'}
+              aria-pressed={aiOpen}
+              onClick={() => setAiOpen((o) => !o)}
+            >
+              <ScalableIcon icon={IconSparkles} size={16} />
+            </ActionIcon>
+          </Tooltip>
+        )}
         <Tooltip label={t('Preview')} withArrow openDelay={400}>
           <ActionIcon
             variant={preview ? 'light' : 'subtle'}
@@ -219,6 +283,19 @@ export function NoteEditor(props: {
           {t('{{count}} words', { count: words })}
         </Text>
       </Flex>
+
+      {props.ai && aiOpen && (
+        <div className="max-h-[50%] flex-none overflow-y-auto">
+          <NoteAiPanel
+            ai={props.ai}
+            getSource={getSource}
+            onReplace={replaceWith}
+            onInsertBelow={insertBelow}
+            onAddTags={addTags}
+            getNoteText={() => ref.current?.value ?? draft}
+          />
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <textarea

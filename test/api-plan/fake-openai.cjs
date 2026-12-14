@@ -9,6 +9,7 @@
  *   - plain text                 answers "ECHO: <the words>"
  *   - [[slow:2000]]              waits that many milliseconds before answering (to hold a chat busy)
  *   - [[fail:429]]               answers with that HTTP status and an error body
+ *   - [[say:TEXT]]              answers exactly TEXT (for the note editor's commands and tag suggestions: put it in the note)
  *   - [[tool:NAME:{"a":1}]]      first asks for the tool NAME with those arguments, and after the tool's result answers
  *                                "TOOL-RESULT-SEEN: <the first 60 characters of the result>"
  *   - the last message is a tool result: answers as above.
@@ -80,8 +81,10 @@ http
       if (last.role === 'tool') {
         text = `TOOL-RESULT-SEEN: ${String(textOf(last.content)).slice(0, 60)}`
       } else {
+        const say = /\[\[say:([\s\S]*?)\]\]/.exec(words)
         const tool = /\[\[tool:([^:\]]+):(\{.*?\})\]\]/.exec(words)
-        if (tool) call = { name: tool[1], args: tool[2] }
+        if (say) text = say[1]
+        else if (tool) call = { name: tool[1], args: tool[2] }
         else text = `ECHO: ${words.replace(/\[\[[^\]]*\]\]/g, '').trim()}`
       }
 

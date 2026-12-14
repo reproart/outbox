@@ -1,12 +1,23 @@
 import { ActionIcon, Button, Flex, Paper, Text, Tooltip } from '@mantine/core'
+import type { TagSuggestion } from '@shared/note-ai'
 import { displayName, tokenizeName } from '@shared/tags'
 import type { Note } from '@shared/notes'
-import { IconCopy, IconEdit, IconExternalLink, IconFileDownload, IconMessagePlus, IconTrash } from '@tabler/icons-react'
+import {
+  IconCopy,
+  IconEdit,
+  IconExternalLink,
+  IconFileDownload,
+  IconMessagePlus,
+  IconTags,
+  IconTrash,
+} from '@tabler/icons-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
+import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
 import { useUIStore } from '@/stores/uiStore'
 import { NoteText } from './NoteText'
+import { TagSuggestions } from './TagSuggestions'
 
 /** A note taller than this (about eight lines) is shown cut, with "Show more" */
 export const COLLAPSED_PX = 216
@@ -44,6 +55,10 @@ export interface NoteCardProps {
   /** the editor opens for this note */
   onEdit: () => void
   onDelete: () => void
+  /** the model, for tag suggestions; without it the card has no such button */
+  ai?: NoteAiApi
+  /** the tags the user chose from the suggestions: put them at the end of the note */
+  onAddTags?: (tags: string[]) => void
   /** every note is shown in full (a search is on: what matched may be in the cut part) */
   showAll?: boolean
 }
@@ -55,6 +70,9 @@ export function NoteCard(props: NoteCardProps) {
   const [expanded, setExpanded] = useState(openedNotes.has(note.id))
   const [tall, setTall] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const [suggestions, setSuggestions] = useState<TagSuggestion[] | null>(null)
+  const [finding, setFinding] = useState(false)
+  const [findError, setFindError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const tagFilter = useUIStore((s) => s.tagFilter)
   const toggleTag = useUIStore((s) => s.toggleTagFilter)
@@ -75,6 +93,18 @@ export function NoteCard(props: NoteCardProps) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [note.text])
+  const findTags = async () => {
+    if (!props.ai || finding) return
+    setFinding(true)
+    setFindError(null)
+    try {
+      setSuggestions(await props.ai.suggestTags(note.text))
+    } catch (e) {
+      setFindError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setFinding(false)
+    }
+  }
   const cut = tall && !expanded && !props.showAll
   const toggleExpanded = () => {
     if (expanded) openedNotes.delete(note.id)
@@ -144,6 +174,26 @@ export function NoteCard(props: NoteCardProps) {
         </Flex>
       )}
 
+      {(suggestions || findError) && (
+        <div className="mt-2">
+          {findError && (
+            <Text size="xs" c="red" data-testid="find-tags-error">
+              {findError}
+            </Text>
+          )}
+          {suggestions && (
+            <TagSuggestions
+              suggestions={suggestions}
+              onAdd={(tags) => {
+                props.onAddTags?.(tags)
+                setSuggestions(null)
+              }}
+              onCancel={() => setSuggestions(null)}
+            />
+          )}
+        </div>
+      )}
+
       <Flex gap={2} wrap="wrap" mt="xs" align="center">
         {confirmDelete ? (
           <>
@@ -162,6 +212,13 @@ export function NoteCard(props: NoteCardProps) {
             <NoteAction icon={IconCopy} label={t('Copy')} onClick={props.onCopy} />
             <NoteAction icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
             <NoteAction icon={IconFileDownload} label={t('Save as file')} onClick={props.onSaveFile} />
+            {props.ai?.modelName && (
+              <NoteAction
+                icon={IconTags}
+                label={finding ? t('Looking for tags…') : t('Suggest tags')}
+                onClick={() => void findTags()}
+              />
+            )}
             <NoteAction icon={IconEdit} label={t('Edit')} onClick={props.onEdit} />
             <NoteAction icon={IconTrash} label={t('Delete')} color="red" onClick={() => setConfirmDelete(true)} />
           </>

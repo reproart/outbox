@@ -1,5 +1,6 @@
 import { ActionIcon, Flex, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { displayName } from '@shared/tags'
+import { appendTags } from '@shared/note-ai'
 import { hasAllTags } from '@shared/tags'
 import { searchNotes } from '@shared/notes'
 import { IconPlus, IconSearch } from '@tabler/icons-react'
@@ -11,6 +12,7 @@ import { NoteCard } from '@/components/notes/NoteCard'
 import Page from '@/components/layout/Page'
 import { formatSelectionQuote } from '@/components/chat/SelectionReply'
 import { useNotes } from '@/hooks/useNotes'
+import { useNoteAi } from '@/packages/note-ai/useNoteAi'
 import { copyToClipboard } from '@/packages/navigator'
 import platform from '@/platform'
 import { useAllSessionMeta } from '@/stores/chatStore'
@@ -26,6 +28,7 @@ function NotesPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { notes, add, update, remove } = useNotes()
+  const ai = useNoteAi()
   const tagFilter = useUIStore((s) => s.tagFilter)
   const setQuote = useUIStore((s) => s.setQuote)
   const [query, setQuery] = useState('')
@@ -67,6 +70,7 @@ function NotesPage() {
           // a new editor for each note, so that nothing of the last one stays in it
           key={editing}
           initial={edited?.text ?? ''}
+          ai={ai}
           title={
             edited ? (
               <Text size="sm" c="chatbox-tertiary" truncate>
@@ -137,6 +141,8 @@ function NotesPage() {
               }}
               onSaveFile={() => void saveFile(note.text)}
               onEdit={() => setEditing(note.id)}
+              ai={ai}
+              onAddTags={(tags) => void update(note.id, appendTags(note.text, tags))}
               showAll={query.trim() !== ''}
               onDelete={() => void remove(note.id)}
             />
