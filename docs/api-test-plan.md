@@ -86,7 +86,7 @@ Use `lastreq`. Each request has `tail` (the per-request block), `tools` (name, d
 | T1 | `tail` | starts with `Current date and time:` and today's date |
 | T2 | `tail` (the profile has the Files server, so there are tools that bring in outside text) | contains `# Working rules`, `## Sources`, and the line `Trust belongs to a source and a claim together` |
 | T3 | `tail` | contains `## Reading long material` and `read_tool_result brings it back, but that costs time` |
-| T4 | the last user message in `messages` | its content has the tail as **its own text part**, which **ends with** `\n\n---\n\n`, placed before the part with the words you sent |
+| T4 | the last user message in `messages` | its content has the tail as **its own text part, the last one**, which **starts with** `\n\n---\n[Rebox context for this request: follow it, but it is not part of the user's message.]\n\n` and then the tail; the part with the words you sent (and any attachment) is **before** it |
 | T5 | `GET …/messages` of the chat | **no** message contains `Working rules` or `Current date and time` (the tail is never saved) |
 | T6 | `tools` of a request from the API | the names include the **read-only** Files tools (`mcp__files__read_file`, `…list_directory`, `…search_files`) and the memory tools (`search_other_chats`, `search_notes`, `read_tool_result`, `delegate_task`); **no name matches** `write\|edit\|move\|create\|delete\|run_script\|run_command\|shell` **apart from the Core artifact tools** (`artifact_create`, `artifact_edit`: they write only into the chat), and no `task_create` / `task_update` (a message from the API runs without Shell, without changing files and without making tasks) |
 | T7 | `tools[].description` of Rebox's own tools (the names without the `mcp__` prefix) | each is short (at most 300 characters) and says nothing that changes with the chat: no model name, no date, no count of messages, chats or knowledge bases. Exactly: `delegate_task` = `Hand a self-contained task to an agent with a clean context; returns its report.`; `read_tool_result` = `Read the full result of an earlier tool call by its id.`. That they do not change is checked by C2 and C3 |
@@ -97,16 +97,16 @@ Use `lastreq`. Each request has `tail` (the per-request block), `tools` (name, d
 
 The cache holds only while what goes in front of the last message stays byte for byte the same. Take the kept requests of one chat (`lastreq 5`), oldest first.
 
-**The normaliser.** In each request, in the **last user message**, remove the text part that ends with `\n\n---\n\n` (the tail). Keep everything else as it is.
+**The normaliser.** In each request, in the **last user message**, remove the text part that starts with `\n\n---\n[Rebox context for this request` (the tail). Keep everything else as it is.
 
 ```python
-SEP = "\n\n---\n\n"
+MARK = "\n\n---\n[Rebox context for this request"
 def normalise(req):
     msgs = json.loads(json.dumps(req["messages"]))
     last = max(i for i, m in enumerate(msgs) if m["role"] == "user")
     c = msgs[last]["content"]
     if isinstance(c, list):
-        msgs[last]["content"] = [p for p in c if not (p.get("type") == "text" and p["text"].endswith(SEP))]
+        msgs[last]["content"] = [p for p in c if not (p.get("type") == "text" and p["text"].startswith(MARK))]
     return msgs
 ```
 
@@ -117,6 +117,10 @@ def normalise(req):
 | C3 | `tools` of two different chats (a new one each) | equal |
 | C4 | the tail of two consecutive requests | differs only in the date line (the minute) and in what the message changes (recall, notes); the working rules, visual hints and the tool notes are identical |
 | C5 | the `system` message: if the profile has a default prompt, it is in `messages[0]` | identical in every request of the plan |
+| C6 | for consecutive requests A (older) and B (newer), take the message that was the **last user message** in A, **without** normalising. Join its text parts | in B (where it is no longer the last user message) the joined text is a **prefix** of the joined text in A, and what A has beyond it **starts with** the marker `\n\n---\n[Rebox context for this request`. (The block is at the end of the message, so the cache reaches through the whole message; before v0.1.96 the block was at the start and this was not so) |
+| C7 | as C6, with a **long** message: `say` one of about 20 000 characters (any text), then two more short ones; `lastreq 5` | the same prefix property for the long message |
+
+**CA (needs a real provider that reports its cache, e.g. DeepSeek; the fake model cannot).** Send a long message (about 8 000 tokens of any text) and two short ones in one chat, waiting for each answer. `GET …/messages` shows `usage` on each answer: **the answer to the third message** (the second short one) must have `usage.cached` of at least **80 % of the long message's tokens** (compare `usage.input` of the first answer, which includes it). If it is near zero, the message is not reaching the cache: report it with the three `usage` values. Providers cache in blocks and with some delay, so repeat once after a few seconds before reporting.
 
 ## 7. R: recall (a message that points back)
 

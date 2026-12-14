@@ -1,12 +1,6 @@
 import type { Message } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import {
-  buildTailBlock,
-  EPHEMERAL_TOOL_RESULTS_NOTE,
-  formatNow,
-  injectTailContext,
-  TAIL_SEPARATOR,
-} from './tail-context'
+import { buildTailBlock, EPHEMERAL_TOOL_RESULTS_NOTE, formatNow, injectTailContext, TAIL_MARKER } from './tail-context'
 
 const sys: Message = { id: 's', role: 'system', contentParts: [{ type: 'text', text: 'You are helpful.' }] }
 const u1: Message = { id: 'u1', role: 'user', contentParts: [{ type: 'text', text: 'first' }] }
@@ -56,19 +50,45 @@ describe('formatNow', () => {
 })
 
 describe('injectTailContext', () => {
-  it('prepends the block to the newest user message only, keeping images', () => {
+  it('appends the block, as a part of its own, to the newest user message only, keeping what it has', () => {
     const input = [sys, u1, a1, u2]
     const out = injectTailContext(input, 'BLOCK')
     expect(out[0]).toBe(sys) // system prompt untouched → cached prefix intact
     expect(out[1]).toBe(u1)
     expect(out[2]).toBe(a1)
     expect(out[3].contentParts).toEqual([
-      { type: 'text', text: `BLOCK${TAIL_SEPARATOR}` },
       { type: 'text', text: 'what is this?' },
       { type: 'image', storageKey: 'picture:1' },
+      { type: 'text', text: `${TAIL_MARKER}BLOCK` },
     ])
     // the stored message is not mutated (it is rendered and saved as is)
     expect(u2.contentParts).toHaveLength(2)
+  })
+
+  it("labels the block as Rebox's, so that it is not taken for the user's words or for a document", () => {
+    expect(TAIL_MARKER.startsWith('\n\n---\n[Rebox context for this request')).toBe(true)
+    expect(TAIL_MARKER.endsWith(']\n\n')).toBe(true)
+  })
+
+  it('keeps a message that is long (a document in it) a prefix of itself in the next request', () => {
+    // the cache of a provider holds up to the first token that differs: the message of one turn, sent again clean in
+    // the next, must be the start of what was sent with the block, document included
+    const document = `Read this.\n\n<ATTACHMENT_FILE>\n${'line of the document\n'.repeat(400)}</ATTACHMENT_FILE>\n`
+    const asked: Message = { id: 'q', role: 'user', contentParts: [{ type: 'text', text: document }] }
+    const answer: Message = { id: 'r', role: 'assistant', contentParts: [{ type: 'text', text: 'ok' }] }
+    const next: Message = { id: 'q2', role: 'user', contentParts: [{ type: 'text', text: 'and now?' }] }
+    const text = (m: Message) => (m.contentParts ?? []).map((p) => (p.type === 'text' ? p.text : '[image]')).join('')
+
+    const turn1 = injectTailContext([sys, asked], 'Current date and time: Monday 10:00')
+    const turn2 = injectTailContext([sys, asked, answer, next], 'Current date and time: Monday 10:05')
+
+    // everything before the newest message is the same bytes
+    expect(JSON.stringify(turn2.slice(0, 2))).toBe(
+      JSON.stringify(turn1.slice(0, 2).map((m, i) => (i === 1 ? asked : m)))
+    )
+    // the message as it was sent with the block starts with the message as it is sent now
+    expect(text(turn1[1]).startsWith(text(turn2[1]))).toBe(true)
+    expect(text(turn1[1]).slice(text(turn2[1]).length).startsWith(TAIL_MARKER)).toBe(true)
   })
 
   it('does nothing for an empty block and appends a user message when there is none', () => {

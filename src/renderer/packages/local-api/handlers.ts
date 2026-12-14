@@ -78,9 +78,22 @@ export function toolNamesOf(m: Message): string[] {
     .slice(0, 100)
 }
 
+/** What the provider counted for an answer: input and output tokens, and how many input tokens came from its cache */
+export function usageOf(m: Message): { input: number; output: number; cached?: number } | undefined {
+  if (m.role !== 'assistant' || !m.usage) return undefined
+  const u = m.usage as { inputTokens?: number; outputTokens?: number; cachedInputTokens?: number }
+  if (typeof u.inputTokens !== 'number' && typeof u.outputTokens !== 'number') return undefined
+  return {
+    input: u.inputTokens ?? 0,
+    output: u.outputTokens ?? 0,
+    ...(typeof u.cachedInputTokens === 'number' ? { cached: u.cachedInputTokens } : {}),
+  }
+}
+
 function describeMessage(m: Message) {
   const origin = originOf(m)
   const tools = toolNamesOf(m)
+  const usage = usageOf(m)
   return {
     id: m.id,
     role: m.role,
@@ -88,6 +101,7 @@ function describeMessage(m: Message) {
     ...(m.timestamp ? { createdAt: m.timestamp } : {}),
     ...(origin ? { origin } : {}),
     ...(tools.length > 0 ? { tools } : {}),
+    ...(usage ? { usage } : {}),
     ...(m.generating ? { generating: true } : {}),
     ...(m.role === 'user' && m.recall ? { memory: m.recall.hits.length } : {}),
   }

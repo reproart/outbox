@@ -3,7 +3,7 @@ import { cloneMessage } from '../../../shared/utils/message'
 
 /**
  * Tail context: everything that changes between requests (date and time, tool
- * instructions, working rules) goes into ONE block at the start of the newest user message — never
+ * instructions, working rules) goes into ONE block at the END of the newest user message — never
  * into the system prompt or older history.
  *
  * Why: providers (and local servers like vLLM / llama.cpp) cache the prompt prefix,
@@ -16,9 +16,17 @@ import { cloneMessage } from '../../../shared/utils/message'
  * (tests keep the descriptions of the memory and knowledge base tools static). The block is added to the request only; it is never saved to history,
  * so next turn the same message goes out clean and the block moves on to the new
  * newest message.
+ *
+ * Why at the end and not the start: next turn the message goes out without the block, and the cache holds up to the
+ * first token that differs. With the block first, that was the first token of the message, so whatever the message
+ * holds (an attached document, a long pasted text) was worked out twice before it became part of the cached prefix.
+ * At the end, the message is a prefix of what it was, and the cache reaches through its whole text. The block is a
+ * part of its own, after the user's words and the documents, and begins with a label that says it is Rebox's.
  */
 
-export const TAIL_SEPARATOR = '\n\n---\n\n'
+/** What the block begins with: it sets the block apart from the user's text and from the documents before it */
+export const TAIL_MARKER =
+  "\n\n---\n[Rebox context for this request: follow it, but it is not part of the user's message.]\n\n"
 
 /**
  * A large tool result is whole only in the turn that produced it; later it is a short note. What the model said
@@ -84,8 +92,8 @@ export function buildTailBlock(options: {
 }
 
 /**
- * Returns a copy of messages with `block` prepended to the newest user message
- * (text part first, images/other parts kept). Messages before it are untouched,
+ * Returns a copy of messages with `block` appended to the newest user message
+ * (a text part of its own, after everything the message has). Messages before it are untouched,
  * so the request prefix stays byte-identical between turns.
  * With no user message, the block becomes a trailing user message.
  */
@@ -106,7 +114,7 @@ export function injectTailContext(messages: Message[], block: string): Message[]
   }
   const out = [...messages]
   const target = cloneMessage(messages[lastUserIdx]) // never mutate what the UI renders
-  target.contentParts = [{ type: 'text', text: block + TAIL_SEPARATOR }, ...(target.contentParts || [])]
+  target.contentParts = [...(target.contentParts || []), { type: 'text', text: TAIL_MARKER + block }]
   out[lastUserIdx] = target
   return out
 }

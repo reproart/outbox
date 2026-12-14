@@ -466,3 +466,21 @@ describe('the tools an answer used', () => {
     expect(res.result[0].tools).toBeUndefined()
   })
 })
+
+describe('the tokens an answer used', () => {
+  it('shows input, output and the cached part when the provider counted them', async () => {
+    const counted = createMessage('assistant', 'Done')
+    counted.usage = { inputTokens: 1200, outputTokens: 80, cachedInputTokens: 1000 } as never
+    const plain = createMessage('assistant', 'Hi')
+    const noCache = createMessage('assistant', 'Hm')
+    noCache.usage = { inputTokens: 5, outputTokens: 2 } as never
+    const { handle } = setup({ chat: [createMessage('user', 'q'), counted, plain, noCache] })
+    const res = (await handle('messages.list', { chatId: 'c1', limit: 50 })) as {
+      result: { usage?: { input: number; output: number; cached?: number } }[]
+    }
+    expect(res.result[1].usage).toEqual({ input: 1200, output: 80, cached: 1000 })
+    expect(res.result[2].usage).toBeUndefined()
+    expect(res.result[3].usage).toEqual({ input: 5, output: 2 })
+    expect(res.result[0].usage).toBeUndefined()
+  })
+})

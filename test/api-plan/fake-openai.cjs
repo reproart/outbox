@@ -5,7 +5,7 @@
  *
  *   node test/api-plan/fake-openai.cjs [port]        (default 8899; set the provider's API host to http://127.0.0.1:8899)
  *
- * What it does with the user's words (the text after the per-request block of the last user message):
+ * What it does with the user's words (the text before the per-request block, which ends the last user message):
  *   - plain text                 answers "ECHO: <the words>"
  *   - [[slow:2000]]              waits that many milliseconds before answering (to hold a chat busy)
  *   - [[fail:429]]               answers with that HTTP status and an error body
@@ -20,7 +20,8 @@ const fs = require('node:fs')
 
 const port = Number(process.argv[2] || process.env.PORT || 8899)
 const logFile = process.env.FAKE_OPENAI_LOG || 'fake-openai.log'
-const TAIL_SEPARATOR = '\n\n---\n\n'
+// the per-request block of Rebox is the last part of the newest user message and begins with this
+const TAIL_MARKER = '\n\n---\n[Rebox context for this request'
 
 const textOf = (content) =>
   typeof content === 'string'
@@ -33,8 +34,8 @@ const textOf = (content) =>
 function userWords(messages) {
   const last = [...messages].reverse().find((m) => m.role === 'user')
   const text = textOf(last && last.content)
-  const i = text.lastIndexOf(TAIL_SEPARATOR)
-  return i >= 0 ? text.slice(i + TAIL_SEPARATOR.length) : text
+  const i = text.lastIndexOf(TAIL_MARKER)
+  return i >= 0 ? text.slice(0, i) : text
 }
 
 function chunk(delta, finish) {

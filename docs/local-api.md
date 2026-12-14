@@ -108,7 +108,7 @@ The last messages of the **current chapter** of a chat, without the system promp
 ]
 ```
 
-`origin` is `api`, `telegram` or `task` for messages that came that way. `tools` (on an answer that called tools) lists the names of the calls in order, a name for each call. `memory` is the number of finds that were added to a message that pointed back (see *Recall* in the manual). `generating: true` marks an answer that is still being written.
+`origin` is `api`, `telegram` or `task` for messages that came that way. `tools` (on an answer that called tools) lists the names of the calls in order, a name for each call. `usage` (on an answer, when the provider counted) is `{ "input", "output", "cached" }`: the tokens of the request and of the answer over all its steps, and how many of the input tokens the provider took from its prompt cache (`cached` is absent when the provider does not say). `memory` is the number of finds that were added to a message that pointed back (see *Recall* in the manual). `generating: true` marks an answer that is still being written.
 
 ### `POST /v1/chats/{id}/messages`
 
@@ -261,7 +261,7 @@ Only when **Developer endpoint** is on in the settings (otherwise `404 debug_off
 }
 ```
 
-- `messages` is what went to the model, the system prompt and the **per-request block (the tail)** at the start of the last user message included; `tail` is that block on its own.
+- `messages` is what went to the model, the system prompt and the **per-request block (the tail)** at the end of the last user message (a part of its own, after a label line) included; `tail` is that block on its own.
 - `tools` are the schemas as the model sees them (names, descriptions, parameters).
 - Long texts (over 20 000 characters) and pictures are cut.
 
