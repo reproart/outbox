@@ -123,9 +123,22 @@ const results = []
 for (const c of cases) {
   await evaluate(`document.querySelector('[data-testid="new-chat-button"]')?.click()`)
   await sleep(1500)
-  await evaluate(`(() => { const t = document.querySelector('textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ${JSON.stringify(c.q)}); t.dispatchEvent(new Event('input', { bubbles: true })); t.focus() })()`)
-  for (const type of ['rawKeyDown', 'char', 'keyUp']) {
-    await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'char' ? '\r' : undefined })
+  // the box may not be ready (or not in focus) just after "new chat": wait for it, press Enter, and check that the message
+  // went out (the chat has a session in its address); if not, try again
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('textarea')`)); i++) await sleep(500)
+    await evaluate(`(() => { const t = document.querySelector('textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ${JSON.stringify(c.q)}); t.dispatchEvent(new Event('input', { bubbles: true })); t.focus() })()`)
+    await sleep(300)
+    for (const type of ['rawKeyDown', 'char', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'char' ? '\r' : undefined })
+    }
+    let sent = false
+    for (let i = 0; i < 10 && !sent; i++) {
+      await sleep(500)
+      sent = await evaluate(`location.hash.includes('/session/')`)
+    }
+    if (sent) break
+    console.log(`     (the message did not go out, trying again: ${attempt})`)
   }
   const started = Date.now()
   await sleep(2000)

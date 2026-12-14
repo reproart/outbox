@@ -9,7 +9,7 @@ import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
 import { type AppHelpAccess, APP_HELP_TOOL, getAppHelpToolSet } from '@/packages/model-calls/toolsets/app-help'
 import { ARTIFACT_TOOLS, type ArtifactsAccess, getArtifactsToolSet } from '@/packages/model-calls/toolsets/artifacts'
-import { DOC_MAP_TOOLS, type DocMapAccess, getDocMapToolSet } from '@/packages/model-calls/toolsets/doc-map'
+import { type DocMapAccess, getDocMapToolSet } from '@/packages/model-calls/toolsets/doc-map'
 import { getTasksToolSet, TASK_TOOLS, type TasksAccess } from '@/packages/model-calls/toolsets/tasks'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
 import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
@@ -315,9 +315,10 @@ export async function buildToolsForSession(
   // The agent works with the same tools but without the conversation (so no chat history tools)
   const agentTools: ToolSet = { ...tools }
   for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
-  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, ...DOC_MAP_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
+  // an agent that reads a long document can read and write its map too: that is what a delegated read is for
+  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
   let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
-  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, docMapToolSet]) {
+  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet]) {
     if (set) agentInstructions = agentInstructions.replace(set.description, '')
   }
   const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)

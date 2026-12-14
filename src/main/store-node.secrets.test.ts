@@ -84,11 +84,18 @@ describe('the settings store with secrets', () => {
   })
 
   it('writes plain text where Electron only has its plain-text fallback (Linux without a keyring)', () => {
-    home.backend = 'basic_text'
-    expect(settingsSecrets.encrypted()).toBe(false)
-    store.set('settings', { providers: { openai: { apiKey: 'sk-plain-456' } } } as never)
-    expect(onDisk()).toContain('sk-plain-456')
-    home.backend = 'gnome_libsecret'
+    // the fallback exists only on Linux: the test says it is Linux, whatever it runs on
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    try {
+      home.backend = 'basic_text'
+      expect(settingsSecrets.encrypted()).toBe(false)
+      store.set('settings', { providers: { openai: { apiKey: 'sk-plain-456' } } } as never)
+      expect(onDisk()).toContain('sk-plain-456')
+    } finally {
+      home.backend = 'gnome_libsecret'
+      if (platform) Object.defineProperty(process, 'platform', platform)
+    }
   })
 
   it('does not touch secrets before the app is ready', () => {

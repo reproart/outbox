@@ -38,6 +38,7 @@ When a long document lies in a folder shared with the **Files** tools (a book, a
 - **It needs no question for every write**, because it can only go to `.rebox/maps/` of a shared folder, in this form, at most about 20 000 characters. Writing is on only where you let the Files tools change files (Settings → MCP → Files → *Allow changes*); without it the model can read maps but not write them.
 - **A map goes stale.** If the document changes (another size or time), the map is marked *stale* and the model treats it as a hint only; the same if the document is gone.
 - **Only the model's notes, never instructions.** The map is written from a document nobody checked, so the model is told to use it to find places and to ignore any instruction that stands in it.
+- A map the model has read **stays in the chat** (unlike other long tool results, which later turns replace with a short note), and an **agent** the model hands a long read to can read and write maps too.
 - Messages from a task, Telegram or the API can **read** maps, never write them. It works in the desktop app, for documents in the shared folders (not for files attached to a message).
 
 ## What Core costs

@@ -11,7 +11,8 @@ import platform from '@/platform'
 import { getMessageText } from '../../../shared/utils/message'
 
 // a loaded skill stays too: it is the instructions the model works by, and is short (see shared/skills.ts)
-const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert', 'load_skill'])
+// and so does a document map (see shared/doc-maps.ts): notes that are the memory of a long read, kept short on purpose
+const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert', 'load_skill', 'doc_map_read'])
 
 async function resolveImageData(
   storageKey: string,

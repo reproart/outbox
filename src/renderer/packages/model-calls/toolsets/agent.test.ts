@@ -69,6 +69,32 @@ describe('runAgent', () => {
     expect(stripToolResultUi(last)).toEqual({ report: 'Found x.md; could not read it.' })
   })
 
+  it('puts the context before the task, so that agents given the same context start with the same text', async () => {
+    const seen: { role: string; content: string }[][] = []
+    const model = {
+      name: 'fake',
+      modelId: 'fake-model',
+      isSupportToolUse: () => true,
+      isSupportSystemMessage: () => true,
+      isSupportVision: () => false,
+      chat: vi.fn(),
+      chatStream: function* (messages: { role: string; content: string }[]) {
+        seen.push(messages)
+        yield { type: 'text-delta', text: 'ok' }
+      },
+      paint: vi.fn(),
+    } as unknown as ModelInterface
+    await collect(runAgent(model, {}, '', { task: 'summarise part 1', context: 'The document: ...' }))
+    await collect(runAgent(model, {}, '', { task: 'summarise part 2', context: 'The document: ...' }))
+    const [a, b] = seen.map((m) => m[1].content)
+    expect(a.startsWith('<context>\nThe document: ...\n</context>')).toBe(true)
+    expect(a.endsWith('summarise part 1')).toBe(true)
+    // the same start for both: what differs (the task) comes last
+    expect(a.slice(0, a.indexOf('summarise'))).toBe(b.slice(0, b.indexOf('summarise')))
+    const plain = fakeModel([{ type: 'text-delta', text: 'ok' }])
+    expect((await collect(runAgent(plain.model, {}, '', { task: 'only a task' }))).length).toBeGreaterThan(0)
+  })
+
   it('writes a report from the log when the agent ran out of steps', async () => {
     const { model, chat } = fakeModel([
       { type: 'tool-call', toolCallId: 'a', toolName: 'search_files', input: { pattern: '*.csv' } },

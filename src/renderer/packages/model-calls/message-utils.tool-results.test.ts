@@ -69,6 +69,32 @@ describe('tool results in history', () => {
     expect(String(first.value)).toContain('Report style')
   })
 
+  it('keeps the map of a document in later turns however long: it is the memory of a long read', async () => {
+    const map = assistantWithTool('a1', {
+      exists: true,
+      stale: false,
+      map: `# Parts\n${'- a part: where it is\n'.repeat(300)}`,
+    })
+    const asMap = {
+      ...map,
+      contentParts: map.contentParts.map((p) => (p.type === 'tool-call' ? { ...p, toolName: 'doc_map_read' } : p)),
+    } as Message
+    const out = await convertToModelMessages(
+      [user('u1'), asMap, user('u2'), assistantWithTool('a2', small), user('u3')],
+      {
+        modelSupportVision: true,
+        toolResults: 'current-turn',
+      }
+    )
+    expect(toolOutputs(out)[0].type).toBe('json')
+    // a long result of an ordinary tool is still replaced
+    const ordinary = await convertToModelMessages([user('u1'), assistantWithTool('a1', big), user('u2'), user('u3')], {
+      modelSupportVision: true,
+      toolResults: 'current-turn',
+    })
+    expect(toolOutputs(ordinary)[0].type).toBe('text')
+  })
+
   it('keeps results of the newest reply when it stopped on tool calls (so "continue" works)', async () => {
     const stopped = assistantWithTool('a2', big, { finishReason: 'tool-calls' })
     const out = await convertToModelMessages(

@@ -153,7 +153,9 @@ export async function* runAgent(
   }
   yield snapshot()
 
-  const task = input.context ? `${input.task}\n\n<context>\n${input.context}\n</context>` : input.task
+  // the context first and the task last: agents that are handed the same context in parallel then start with the same
+  // text, and a provider's prompt cache reaches through it (the task is what differs between them)
+  const task = input.context ? `<context>\n${input.context}\n</context>\n\n${input.task}` : input.task
   const system = systemPrompt(
     toolInstructions,
     reviewer ? '' : await agentCopilotPrompt(),
