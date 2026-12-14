@@ -126,6 +126,7 @@ def normalise(req):
 - **Pauses and retries.** A provider writes its cache a little late: at a pace of 7 s the second answer once showed only 4224. The script waits 12 s (`--gap`) and, on a failure, tries once more with a new seed.
 - **A different text for each build.** DeepSeek's cache is by content and for the whole account: the same text sent to the build "before" a minute earlier gives the build "after" a full hit at once. Give each build its own `--seed`, or the comparison means nothing.
 - Exit code 0 pass, 1 fail, 2 the provider does not report cached tokens (nothing to judge).
+- **Measured 2026-12-14** (DeepSeek, `--turns 5`, `--gap 12`): **0.1.96** — turn 1: `input` 15 822, `cached` 0; turn 2: `cached` 14 720 (93 % of what turn 1 worked out), kept on turns 3–5. **0.1.99** — turn 1: `cached` 1 920 of 16 166; turn 2: `cached` 14 976 (92 %), kept. Both pass, so the change of the tool order in 0.1.99 costs nothing here. Builds older than 0.1.96 have no `usage` in the API: for them use `eval/ca.mjs` (same check, reads the app's own storage over CDP and starts the app itself).
 
 ## 7. R: recall (a message that points back)
 

@@ -73,7 +73,8 @@ export async function writeDocMap(
     // the map's place is checked like any path: a link that leads out of the folder is refused
     const target = sandbox.resolveSync(path.join(root, MAPS_DIR, mapFileName(rel)), false)
     await fs.mkdir(path.dirname(target), { recursive: true })
-    const tmp = `${target}.tmp-${process.pid}`
+    // unique per write: two agents (or an agent and the chat) can write the same document's map at once
+    const tmp = `${target}.tmp-${process.pid}-${crypto.randomUUID().slice(0, 8)}`
     await fs.writeFile(tmp, renderMap(header, text), 'utf8')
     await fs.rename(tmp, target)
     return { ok: true, map: posix(path.relative(root, target)), source: rel, chars: text.length }
@@ -109,6 +110,12 @@ export async function readDocMap(sandbox: FolderSandbox, source: string): Promis
   }
 }
 
+/** A document a map names must be inside its shared folder: a map edited by hand can name any path */
+function insideSource(source: string): boolean {
+  if (!source || path.isAbsolute(source)) return false
+  return !source.split('/').some((part) => part === '..')
+}
+
 export async function listDocMaps(sandbox: FolderSandbox): Promise<MapListed[]> {
   const out: MapListed[] = []
   for (const root of sandbox.roots) {
@@ -123,6 +130,7 @@ export async function listDocMaps(sandbox: FolderSandbox): Promise<MapListed[]> 
       try {
         const { header, body } = parseMap(await fs.readFile(path.join(root, MAPS_DIR, name), 'utf8'))
         if (!header) continue
+        if (!insideSource(header.source)) continue
         out.push({
           source: header.source,
           made: header.made,

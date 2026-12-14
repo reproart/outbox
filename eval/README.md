@@ -54,3 +54,16 @@ other tools are whatever the profile has.
 
 The checks are regular expressions, so a wrong verdict is possible: look at the answer in the results
 file before drawing conclusions from a single failure.
+
+## Provider cache (CA)
+
+Does a long message stay in the provider's prompt cache from the next answer on (see `docs/api-test-plan.md`,
+suite C)? It needs a real provider that reports cached tokens (DeepSeek does; the fake model does not), and
+each run needs its own text (`--seed`): the cache is by content and for the whole account.
+
+- `node eval/ca-api.mjs --profile <profile dir>` — for Rebox 0.1.96 and newer. Works through the local API of a
+  Rebox started with `REBOX_API=1`, reads `usage` of every answer. Judged on the second answer: its `cached`
+  must grow over the first one's by at least 70 % of what the first request had to work out itself. Exit 0
+  pass, 1 fail, 2 the provider does not report cached tokens.
+- `node eval/ca.mjs --app <binary> --profile <copy of a profile>` — for older builds, whose local API has no
+  `usage`: starts the app itself over CDP and reads the usage from its storage (IndexedDB). Same criterion.
