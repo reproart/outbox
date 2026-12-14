@@ -1591,5 +1591,6 @@
   "The text goes to the model \"{{model}}\", as a message does. A command works on the selection, or on the whole note.": "The text goes to the model \"{{model}}\", as a message does. A command works on the selection, or on the whole note.",
   "Read document map": "Read document map",
   "List document maps": "List document maps",
-  "Write document map": "Write document map"
+  "Write document map": "Write document map",
+  "Text width": "Text width"
 }

@@ -146,23 +146,28 @@ describe('a long note', () => {
     expect(screen.queryByText('Show more')).toBeNull()
     heights.scrollHeight = 600
   })
+})
 
-  it('is shown whole while a search is on', () => {
-    const handlers = {
-      onOpenSource: vi.fn(),
-      onStartChat: vi.fn(),
-      onCopy: vi.fn(),
-      onSaveFile: vi.fn(),
-      onEdit: vi.fn(),
-      onDelete: vi.fn(),
-    }
-    render(
-      <MantineProvider env="test">
-        <NoteCard note={{ ...long, id: 'found' }} sourceExists showAll {...handlers} />
-      </MantineProvider>
-    )
-    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
-    expect(screen.queryByText('Show more')).toBeNull()
+describe('the tags of a note', () => {
+  it('are shown once: a line of tags at the end of the text is left to the buttons under it', () => {
+    setup({ note: { id: 'tg', text: 'A note about work.\n\n#work #idea', createdAt: 1 } })
+    const body = screen.getByTestId('note-body').textContent ?? ''
+    expect(body).toContain('A note about work.')
+    expect(body).not.toContain('#work')
+    expect(screen.getByRole('button', { name: '#work' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '#idea' })).toBeTruthy()
+  })
+
+  it('stay where they are in a sentence, and the buttons are there too', () => {
+    setup({ note: { id: 'tg2', text: 'Check this #work today', createdAt: 1 } })
+    expect(screen.getByTestId('note-body').textContent).toContain('#work')
+    expect(screen.getByRole('button', { name: '#work' })).toBeTruthy()
+  })
+
+  it('a note that is only tags has the buttons and no text', () => {
+    setup({ note: { id: 'tg3', text: '#modbus #security', createdAt: 1 } })
+    expect((screen.getByTestId('note-body').textContent ?? '').trim()).toBe('')
+    expect(screen.getByRole('button', { name: '#modbus' })).toBeTruthy()
   })
 })
 

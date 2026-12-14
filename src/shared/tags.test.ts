@@ -4,11 +4,13 @@ import {
   extractTags,
   hasAllTags,
   hashtagsFromUserText,
+  isTagLine,
   nameWithoutTags,
   normalizeTag,
   tagCounts,
   tokenizeName,
   withTags,
+  withoutTrailingTagLine,
 } from './tags'
 
 describe('tags in a chat name', () => {
@@ -98,5 +100,19 @@ describe('a chat name as it is shown', () => {
 
   it('is the whole name when it is nothing but tags, so that a row is never blank', () => {
     expect(displayName('#work #q4')).toBe('#work #q4')
+  })
+})
+
+describe('a line of tags at the end of a text', () => {
+  it('is told from a line with words, and is taken off for showing (the text is not changed)', () => {
+    expect(isTagLine('#a1 #b2')).toBe(true)
+    expect(isTagLine('see #a1')).toBe(false)
+    expect(isTagLine('')).toBe(false)
+    expect(withoutTrailingTagLine('Text.\n\n#work #idea')).toBe('Text.')
+    expect(withoutTrailingTagLine('Text.\n\n#work #idea\n\n')).toBe('Text.')
+    // only the last line, and only when it is nothing but tags
+    expect(withoutTrailingTagLine('Text #work')).toBe('Text #work')
+    expect(withoutTrailingTagLine('#work #idea\n\nText.')).toBe('#work #idea\n\nText.')
+    expect(withoutTrailingTagLine('#work #idea')).toBe('')
   })
 })

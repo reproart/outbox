@@ -96,3 +96,19 @@ export function withTags(title: string, tags: string[]): string {
 export function displayName(name: string): string {
   return nameWithoutTags(name) || name
 }
+
+/** A line that holds nothing but tags (and the spaces between them) */
+export function isTagLine(line: string): boolean {
+  const tokens = tokenizeName(line)
+  return tokens.length > 0 && tokens.every((t) => t.type === 'tag' || (t.type === 'text' && t.value.trim() === ''))
+}
+
+/**
+ * The text without its last line when that line is only tags: a note shows its tags as buttons under the text, and the
+ * same words written once more at the end of the text would be there twice. The text itself is not changed.
+ */
+export function withoutTrailingTagLine(text: string): string {
+  const lines = text.replace(/\s+$/, '').split('\n')
+  if (lines.length > 0 && isTagLine(lines[lines.length - 1])) lines.pop()
+  return lines.join('\n').replace(/\s+$/, '')
+}

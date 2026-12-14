@@ -3,7 +3,7 @@ import { displayName } from '@shared/tags'
 import { appendTags } from '@shared/note-ai'
 import { hasAllTags } from '@shared/tags'
 import { searchNotes } from '@shared/notes'
-import { IconPlus, IconSearch } from '@tabler/icons-react'
+import { IconPlus, IconSearch, IconViewportNarrow, IconViewportWide } from '@tabler/icons-react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,9 @@ import { NoteEditor } from '@/components/notes/NoteEditor'
 import { NoteCard } from '@/components/notes/NoteCard'
 import Page from '@/components/layout/Page'
 import { formatSelectionQuote } from '@/components/chat/SelectionReply'
+import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useNotes } from '@/hooks/useNotes'
+import { useIsLargeScreen } from '@/hooks/useScreenChange'
 import { useNoteAi } from '@/packages/note-ai/useNoteAi'
 import { copyToClipboard } from '@/packages/navigator'
 import platform from '@/platform'
@@ -32,6 +34,10 @@ function NotesPage() {
   const tagFilter = useUIStore((s) => s.tagFilter)
   const setQuote = useUIStore((s) => s.setQuote)
   const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
+  const isLargeScreen = useIsLargeScreen()
+  const widthFull = useUIStore((s) => s.widthFull)
+  const setWidthFull = useUIStore((s) => s.setWidthFull)
   /** the note the editor is open on: 'new' for a note being written, a note's id, or none */
   const [editing, setEditing] = useState<'new' | string | null>(null)
   const chats = useAllSessionMeta(true)
@@ -94,28 +100,70 @@ function NotesPage() {
     )
   }
 
+  // the controls of the title bar are those of a chat: search, and the width of the text; and a "+" for a new note
+  const controls = (
+    <Flex align="center" gap={4} className="controls">
+      {searching && (
+        <TextInput
+          size="xs"
+          w={220}
+          autoFocus
+          value={query}
+          placeholder={t('Search notes') ?? ''}
+          aria-label={t('Search notes') ?? 'Search notes'}
+          onChange={(e) => setQuery(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setQuery('')
+              setSearching(false)
+            }
+          }}
+        />
+      )}
+      <Tooltip label={t('Search')} withArrow>
+        <ActionIcon
+          variant="subtle"
+          size={26}
+          color="chatbox-tertiary"
+          aria-label={t('Search notes') ?? 'Search notes'}
+          aria-pressed={searching}
+          onClick={() => {
+            if (searching) setQuery('')
+            setSearching(!searching)
+          }}
+        >
+          <ScalableIcon icon={IconSearch} size={18} strokeWidth={1.5} />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label={t('New note')} withArrow>
+        <ActionIcon
+          variant="subtle"
+          size={26}
+          color="chatbox-tertiary"
+          aria-label={t('New note') ?? 'New note'}
+          onClick={() => setEditing('new')}
+        >
+          <ScalableIcon icon={IconPlus} size={18} strokeWidth={1.5} />
+        </ActionIcon>
+      </Tooltip>
+      {isLargeScreen && (
+        <ActionIcon
+          variant="subtle"
+          size={26}
+          color="chatbox-tertiary"
+          aria-label={t('Text width') ?? 'Text width'}
+          onClick={() => setWidthFull(!widthFull)}
+        >
+          <ScalableIcon icon={widthFull ? IconViewportNarrow : IconViewportWide} size={18} strokeWidth={1.5} />
+        </ActionIcon>
+      )}
+    </Flex>
+  )
+
   return (
-    <Page title={t('Notes')}>
-      <Stack className="max-w-3xl mx-auto w-full" p="md" gap="sm">
-        <Flex gap="xs" align="center">
-          <TextInput
-            flex={1}
-            leftSection={<IconSearch size={16} />}
-            placeholder={t('Search notes') ?? ''}
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-          />
-          <Tooltip label={t('New note')} withArrow openDelay={400}>
-            <ActionIcon
-              variant="light"
-              size={36}
-              aria-label={t('New note') ?? 'New note'}
-              onClick={() => setEditing('new')}
-            >
-              <IconPlus size={18} />
-            </ActionIcon>
-          </Tooltip>
-        </Flex>
+    <Page title={t('Notes')} right={controls}>
+      {/* no frames: the notes stand one under another as the messages of a chat do, as wide as the chat is */}
+      <Stack className={widthFull ? 'w-full' : 'max-w-4xl mx-auto w-full'} px="md" py="xs" gap={0}>
         {notes.length === 0 ? (
           <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
             {t('No notes yet. Select a passage in an answer and press "Save to notes", or use the menu of a message.')}
@@ -143,12 +191,10 @@ function NotesPage() {
               onEdit={() => setEditing(note.id)}
               ai={ai}
               onAddTags={(tags) => void update(note.id, appendTags(note.text, tags))}
-              showAll={query.trim() !== ''}
               onDelete={() => void remove(note.id)}
             />
           ))
         )}
-        <Flex />
       </Stack>
     </Page>
   )

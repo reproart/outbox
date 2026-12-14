@@ -1,6 +1,6 @@
-import { ActionIcon, Button, Flex, Paper, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Flex, Text, Tooltip } from '@mantine/core'
 import type { TagSuggestion } from '@shared/note-ai'
-import { displayName, tokenizeName } from '@shared/tags'
+import { displayName, tokenizeName, withoutTrailingTagLine } from '@shared/tags'
 import type { Note } from '@shared/notes'
 import {
   IconCopy,
@@ -59,8 +59,6 @@ export interface NoteCardProps {
   ai?: NoteAiApi
   /** the tags the user chose from the suggestions: put them at the end of the note */
   onAddTags?: (tags: string[]) => void
-  /** every note is shown in full (a search is on: what matched may be in the cut part) */
-  showAll?: boolean
 }
 
 /** A saved passage, with what can be done with it under it */
@@ -105,7 +103,9 @@ export function NoteCard(props: NoteCardProps) {
       setFinding(false)
     }
   }
-  const cut = tall && !expanded && !props.showAll
+  // a line of tags at the end of the text is shown once, as the buttons under it
+  const shownText = withoutTrailingTagLine(note.text)
+  const cut = tall && !expanded
   const toggleExpanded = () => {
     if (expanded) openedNotes.delete(note.id)
     else openedNotes.add(note.id)
@@ -113,7 +113,10 @@ export function NoteCard(props: NoteCardProps) {
   }
 
   return (
-    <Paper withBorder radius="md" p="sm" data-testid="note-card">
+    <div
+      className="border-0 border-b border-solid border-chatbox-border-primary py-4 last:border-b-0"
+      data-testid="note-card"
+    >
       <Flex justify="space-between" align="center" gap="xs" mb={6}>
         <Text size="xs" c="chatbox-tertiary">
           {date}
@@ -143,16 +146,18 @@ export function NoteCard(props: NoteCardProps) {
           data-testid="note-body"
           data-cut={cut ? 'true' : undefined}
         >
-          <NoteText id={note.id} text={note.text} />
+          <NoteText id={note.id} text={shownText} />
         </div>
         {cut && (
           <div
             className="pointer-events-none absolute inset-x-0 bottom-0 h-12"
-            style={{ background: 'linear-gradient(to bottom, transparent, var(--mantine-color-body))' }}
+            style={{
+              background: 'linear-gradient(to bottom, transparent, var(--rebox-canvas, var(--mantine-color-body)))',
+            }}
           />
         )}
       </div>
-      {tall && !props.showAll && (
+      {tall && (
         <Button size="compact-xs" variant="subtle" mt={4} onClick={toggleExpanded}>
           {expanded ? t('Show less') : t('Show more')}
         </Button>
@@ -224,6 +229,6 @@ export function NoteCard(props: NoteCardProps) {
           </>
         )}
       </Flex>
-    </Paper>
+    </div>
   )
 }

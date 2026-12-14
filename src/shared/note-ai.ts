@@ -1,4 +1,4 @@
-import { extractTags, normalizeTag, tokenizeName } from './tags'
+import { extractTags, isTagLine, normalizeTag } from './tags'
 
 /**
  * Commands of the model for a note (the editor's AI panel) and tag suggestions. The instructions to the model are fixed
@@ -147,12 +147,6 @@ export function parseTagSuggestions(output: string, vocabulary: TagCount[], note
     if (out.length >= TAG_SUGGESTIONS_MAX) break
   }
   return out
-}
-
-/** A line that holds nothing but tags */
-function isTagLine(line: string): boolean {
-  const tokens = tokenizeName(line)
-  return tokens.length > 0 && tokens.every((t) => t.type === 'tag' || (t.type === 'text' && t.value.trim() === ''))
 }
 
 /**
