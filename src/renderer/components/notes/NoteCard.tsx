@@ -3,6 +3,8 @@ import type { TagSuggestion } from '@shared/note-ai'
 import { displayName, tokenizeName, withoutTrailingTagLine } from '@shared/tags'
 import type { Note } from '@shared/notes'
 import {
+  IconChevronDown,
+  IconChevronUp,
   IconCopy,
   IconEdit,
   IconExternalLink,
@@ -20,7 +22,7 @@ import { isEmptyArea } from './empty-area'
 import { NoteText } from './NoteText'
 import { TagSuggestions } from './TagSuggestions'
 
-/** A note taller than this (about eight lines) is shown cut, with "Show more" */
+/** A note taller than this (about eight lines) is shown cut, with an arrow to unfold it */
 export const COLLAPSED_PX = 216
 /** ...unless it is only a little taller: cutting a few lines is not worth a button */
 const COLLAPSE_SLACK_PX = 32
@@ -158,7 +160,7 @@ export function NoteCard(props: NoteCardProps) {
         {cut && (
           <div
             aria-hidden
-            // the folded end of a note unfolds it with a click (the button below says so too)
+            // the folded end of a note unfolds it with a click (the arrow in the row below does too)
             onClick={toggleExpanded}
             className="absolute inset-x-0 bottom-0 h-12 cursor-pointer"
             style={{
@@ -167,11 +169,6 @@ export function NoteCard(props: NoteCardProps) {
           />
         )}
       </div>
-      {tall && (
-        <Button size="compact-xs" variant="subtle" mt={4} onClick={toggleExpanded}>
-          {expanded ? t('Show less') : t('Show more')}
-        </Button>
-      )}
 
       {tags.length > 0 && (
         <Flex gap={6} wrap="wrap" mt={6}>
@@ -224,6 +221,14 @@ export function NoteCard(props: NoteCardProps) {
           </>
         ) : (
           <>
+            {/* a long note: the arrow folds and unfolds it, first in the row (a double click on an empty place does too) */}
+            {tall && (
+              <NoteAction
+                icon={expanded ? IconChevronUp : IconChevronDown}
+                label={expanded ? t('Show less') : t('Show more')}
+                onClick={toggleExpanded}
+              />
+            )}
             <NoteAction icon={IconCopy} label={t('Copy')} onClick={props.onCopy} />
             <NoteAction icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
             <NoteAction icon={IconFileDownload} label={t('Save as file')} onClick={props.onSaveFile} />

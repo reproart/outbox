@@ -119,12 +119,15 @@ describe('a long note', () => {
   })
   afterEach(() => spy.mockRestore())
 
-  it('is cut with Show more, opens, and closes again', () => {
+  it('is cut with an arrow that opens it, and closes it again', () => {
     setup({ note: long })
     expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
-    fireEvent.click(screen.getByText('Show more'))
+    // the arrow is the first of the icons under the note
+    const row = screen.getByRole('button', { name: 'Show more' }).parentElement?.parentElement
+    expect(row?.querySelector('button')?.getAttribute('aria-label')).toBe('Show more')
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
     expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
-    fireEvent.click(screen.getByText('Show less'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }))
     expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
   })
 
@@ -155,7 +158,7 @@ describe('a long note', () => {
 
   it('stays open when the list is drawn again', () => {
     setup({ note: { ...long, id: 'again' } })
-    fireEvent.click(screen.getByText('Show more'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
     cleanup()
     setup({ note: { ...long, id: 'again' } })
     expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
@@ -164,11 +167,11 @@ describe('a long note', () => {
   it('is not cut by a few lines, and a short note has no button', () => {
     heights.scrollHeight = 230
     setup({ note: { ...long, id: 'barely' } })
-    expect(screen.queryByText('Show more')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
     cleanup()
     heights.scrollHeight = 40
     setup()
-    expect(screen.queryByText('Show more')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
     heights.scrollHeight = 600
   })
 })
