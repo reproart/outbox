@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cycleHeading,
   type EditState,
   insertCodeBlock,
   insertLink,
   insertTable,
+  setHeading,
   toggleLinePrefix,
   wordCount,
   wrapSelection,
@@ -56,19 +56,29 @@ describe('toggleLinePrefix', () => {
   })
 })
 
-describe('cycleHeading', () => {
-  it('goes none → # → ## → ### → none', () => {
-    let s = at('Title', 0)
-    const seen: string[] = []
-    for (let i = 0; i < 4; i++) {
-      s = cycleHeading(s)
-      seen.push(s.text)
+describe('setHeading', () => {
+  it('makes a line a heading of the level asked for, and takes it off with the same button', () => {
+    for (const level of [1, 2, 3, 4] as const) {
+      const on = setHeading(at('Title', 0), level)
+      expect(on.text).toBe(`${'#'.repeat(level)} Title`)
+      expect(setHeading(at(on.text, 0), level).text).toBe('Title')
     }
-    expect(seen).toEqual(['# Title', '## Title', '### Title', 'Title'])
   })
 
-  it('a heading deeper than the cycle starts it again', () => {
-    expect(cycleHeading(at('#### Deep', 0)).text).toBe('# Deep')
+  it('changes another level to this one instead of stacking marks', () => {
+    expect(setHeading(at('# Title', 0), 3).text).toBe('### Title')
+    expect(setHeading(at('#### Deep', 0), 2).text).toBe('## Deep')
+    expect(setHeading(at('##### Level five', 0), 2).text).toBe('## Level five')
+  })
+
+  it('works on every line the selection touches, leaves empty lines, and is "off" only when all have the level', () => {
+    expect(setHeading(at('a\n\nb', 0, 4), 2).text).toBe('## a\n\n## b')
+    expect(setHeading(at('## a\nb', 0, 6), 2).text).toBe('## a\n## b')
+    expect(setHeading(at('## a\n## b', 0, 9), 2).text).toBe('a\nb')
+  })
+
+  it('does not take "###" for "##" (a longer mark is another level)', () => {
+    expect(setHeading(at('### x', 0), 2).text).toBe('## x')
   })
 })
 

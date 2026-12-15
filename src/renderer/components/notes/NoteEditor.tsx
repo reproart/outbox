@@ -1,11 +1,11 @@
 import { ActionIcon, Button, Flex, Text, Tooltip } from '@mantine/core'
 import { appendTags } from '@shared/note-ai'
 import {
-  cycleHeading,
   type EditState,
   insertCodeBlock,
   insertLink,
   insertTable,
+  setHeading,
   toggleLinePrefix,
   wordCount,
   wrapSelection,
@@ -15,6 +15,9 @@ import {
   IconCode,
   IconDeviceFloppy,
   IconH1,
+  IconH2,
+  IconH3,
+  IconH4,
   IconItalic,
   IconLayoutColumns,
   IconLink,
@@ -253,7 +256,10 @@ export function NoteEditor(props: {
         role="toolbar"
         aria-label={t('Markdown tools') ?? 'Markdown tools'}
       >
-        <ToolButton icon={IconH1} label={t('Heading')} onClick={() => run(cycleHeading)} />
+        <ToolButton icon={IconH1} label={t('Heading 1')} onClick={() => run((s) => setHeading(s, 1))} />
+        <ToolButton icon={IconH2} label={t('Heading 2')} onClick={() => run((s) => setHeading(s, 2))} />
+        <ToolButton icon={IconH3} label={t('Heading 3')} onClick={() => run((s) => setHeading(s, 3))} />
+        <ToolButton icon={IconH4} label={t('Heading 4')} onClick={() => run((s) => setHeading(s, 4))} />
         <ToolButton icon={IconList} label={t('List')} onClick={() => run((s) => toggleLinePrefix(s, '- '))} />
         <ToolButton
           icon={IconListNumbers}

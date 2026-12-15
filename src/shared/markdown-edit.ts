@@ -68,17 +68,21 @@ export function toggleLinePrefix(state: EditState, prefix: '- ' | '> ' | '1. ' |
   return { text: out, start: from, end: from + joined.length }
 }
 
-/** A heading on the lines: none → # → ## → ### → none (the level of the first line decides) */
-export function cycleHeading(state: EditState): EditState {
+/**
+ * Makes the lines a heading of `level` (1 to 4): a line that has another level changes to this one, and when every line
+ * already has this level the heading is taken off (the same button turns it on and off).
+ */
+export function setHeading(state: EditState, level: 1 | 2 | 3 | 4): EditState {
   const { text, start, end } = state
   const { from, to } = lineRange(text, start, end)
   const lines = text.slice(from, to).split('\n')
-  const level = /^(#{1,3}) /.exec(lines[0])?.[1].length ?? 0
-  const nextLevel = level >= 3 ? 0 : level + 1
+  const mark = `${'#'.repeat(level)} `
+  const same = (l: string) => l.startsWith(mark) && !l.startsWith(`${mark}#`)
+  const off = lines.every((l) => l.trim() === '' || same(l))
   const next = lines.map((l) => {
     if (l.trim() === '') return l
     const bare = l.replace(/^#{1,6} /, '')
-    return nextLevel === 0 ? bare : `${'#'.repeat(nextLevel)} ${bare}`
+    return off ? bare : mark + bare
   })
   const joined = next.join('\n')
   return { text: text.slice(0, from) + joined + text.slice(to), start: from, end: from + joined.length }
