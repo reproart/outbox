@@ -1598,5 +1598,13 @@
   "Heading 1": "Заголовок 1",
   "Heading 2": "Заголовок 2",
   "Heading 3": "Заголовок 3",
-  "Heading 4": "Заголовок 4"
+  "Heading 4": "Заголовок 4",
+  "Merge the answers into one": "Свести ответы в один",
+  "The summary by {{model}} is in the input box: edit it and send.": "Сводка модели {{model}} в поле ввода: поправьте и отправьте.",
+  "Could not merge the answers": "Не удалось свести ответы",
+  "other models": "другие модели",
+  "a model": "какая-то модель",
+  "Above is your answer to my question. I also got answers from other models ({{others}}), and {{synthesizer}} merged all the answers, yours included, into one summary, which is below. Treat it as material to work with, not as your earlier answer: where the answers disagreed, the summary says so.": "Выше твой ответ на мой вопрос. Я получил ещё ответы от других моделей ({{others}}), и {{synthesizer}} свёл все ответы, твой в том числе, в одну сводку, она ниже. Считай её материалом для работы, а не твоим прошлым ответом: где ответы расходились, в сводке это сказано.",
+  "In the summary the answers are named: {{legend}}.": "В сводке ответы названы так: {{legend}}.",
+  "What I need: a final answer to my question that takes the summary into account.": "Что мне нужно: итоговый ответ на мой вопрос с учётом сводки."
 }

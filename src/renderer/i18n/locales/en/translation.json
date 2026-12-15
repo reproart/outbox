@@ -1598,5 +1598,13 @@
   "Heading 1": "Heading 1",
   "Heading 2": "Heading 2",
   "Heading 3": "Heading 3",
-  "Heading 4": "Heading 4"
+  "Heading 4": "Heading 4",
+  "Merge the answers into one": "Merge the answers into one",
+  "The summary by {{model}} is in the input box: edit it and send.": "The summary by {{model}} is in the input box: edit it and send.",
+  "Could not merge the answers": "Could not merge the answers",
+  "other models": "other models",
+  "a model": "a model",
+  "Above is your answer to my question. I also got answers from other models ({{others}}), and {{synthesizer}} merged all the answers, yours included, into one summary, which is below. Treat it as material to work with, not as your earlier answer: where the answers disagreed, the summary says so.": "Above is your answer to my question. I also got answers from other models ({{others}}), and {{synthesizer}} merged all the answers, yours included, into one summary, which is below. Treat it as material to work with, not as your earlier answer: where the answers disagreed, the summary says so.",
+  "In the summary the answers are named: {{legend}}.": "In the summary the answers are named: {{legend}}.",
+  "What I need: a final answer to my question that takes the summary into account.": "What I need: a final answer to my question that takes the summary into account."
 }

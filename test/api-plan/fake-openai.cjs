@@ -9,6 +9,7 @@
  *   - plain text                 answers "ECHO: <the words>"
  *   - [[slow:2000]]              waits that many milliseconds before answering (to hold a chat busy)
  *   - [[fail:429]]               answers with that HTTP status and an error body
+ *   - [[count]]                 answers "ANSWER #n" with n growing at every request (answers that differ, for the versions of an answer)
  *   - [[say:TEXT]]              answers exactly TEXT (for the note editor's commands and tag suggestions: put it in the note)
  *   - [[tool:NAME:{"a":1}]]      first asks for the tool NAME with those arguments, and after the tool's result answers
  *                                "TOOL-RESULT-SEEN: <the first 60 characters of the result>"
@@ -19,6 +20,7 @@ const http = require('node:http')
 const fs = require('node:fs')
 
 const port = Number(process.argv[2] || process.env.PORT || 8899)
+let answerCount = 0
 const logFile = process.env.FAKE_OPENAI_LOG || 'fake-openai.log'
 // the per-request block of Rebox is the last part of the newest user message and begins with this
 const TAIL_MARKER = '\n\n---\n[Rebox context for this request'
@@ -83,8 +85,10 @@ http
         text = `TOOL-RESULT-SEEN: ${String(textOf(last.content)).slice(0, 60)}`
       } else {
         const say = /\[\[say:([\s\S]*?)\]\]/.exec(words)
+        const counted = /\[\[count\]\]/.test(words)
         const tool = /\[\[tool:([^:\]]+):(\{.*?\})\]\]/.exec(words)
         if (say) text = say[1]
+        else if (counted) text = `ANSWER #${++answerCount}`
         else if (tool) call = { name: tool[1], args: tool[2] }
         else text = `ECHO: ${words.replace(/\[\[[^\]]*\]\]/g, '').trim()}`
       }

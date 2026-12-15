@@ -1,7 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { knownImageUrls } from '@shared/answer-images'
 import { KnownImagesProvider } from '@/components/AnswerImage'
-import { ActionIcon, Button, Flex, Stack, Text, Transition } from '@mantine/core'
+import { ActionIcon, Button, Flex, Loader, Stack, Text, Tooltip, Transition } from '@mantine/core'
 import { useThrottledCallback } from '@mantine/hooks'
 import type { Session, Message as SessionMessage, SessionThreadBrief } from '@shared/types'
 import {
@@ -10,6 +10,7 @@ import {
   IconArrowUp,
   IconChevronLeft,
   IconChevronRight,
+  IconGitMerge,
   IconListTree,
   IconMessagePlus,
   IconPencil,
@@ -47,7 +48,10 @@ import {
 } from '@/stores/sessionActions'
 import { getAllMessageList, getCurrentThreadHistoryHash } from '@/stores/sessionHelpers'
 import { settingsStore } from '@/stores/settingsStore'
-import { useUIStore } from '@/stores/uiStore'
+import { uiStore, useUIStore } from '@/stores/uiStore'
+import * as toastActions from '@/stores/toastActions'
+import { runSynthesis } from '@/packages/synthesis'
+import { versionsOf } from '@/stores/session/synthesis'
 import ActionMenu from '../ActionMenu'
 
 import { ErrorBoundary } from '../common/ErrorBoundary'
@@ -403,7 +407,12 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
           </ErrorBoundary>
           {currentSession.messageForksHash?.[msg.id] && currentSession.messageForksHash[msg.id].lists.length > 1 && (
             <Flex justify="flex-end" pr="md" mr="md" className="self-end">
-              <ForkNav sessionId={currentSession.id} msgId={msg.id} forks={currentSession.messageForksHash[msg.id]} />
+              <ForkNav
+                sessionId={currentSession.id}
+                msgId={msg.id}
+                forks={currentSession.messageForksHash[msg.id]}
+                session={currentSession}
+              />
             </Flex>
           )}
         </Stack>
@@ -539,11 +548,40 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
 
 export default memo(MessageList)
 
-function ForkNav(props: { sessionId: string; msgId: string; forks: NonNullable<Session['messageForksHash']>[string] }) {
-  const { sessionId, msgId, forks } = props
+function ForkNav(props: {
+  sessionId: string
+  msgId: string
+  forks: NonNullable<Session['messageForksHash']>[string]
+  session: Session
+}) {
+  const { sessionId, msgId, forks, session } = props
   const [flash, setFlash] = useState(false)
   const prevLength = useRef(forks.lists.length)
   const { t } = useTranslation()
+  // two or more answers to merge: a button makes one summary of them and puts it, with an introduction, in the input box
+  const versions = useMemo(() => versionsOf(session, msgId), [session, msgId])
+  const [merging, setMerging] = useState(false)
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => () => controller.current?.abort(), [])
+  const merge = async () => {
+    if (merging) return
+    controller.current = new AbortController()
+    setMerging(true)
+    try {
+      const { draft, synthesizer } = await runSynthesis(sessionId, msgId, t as never, controller.current.signal)
+      uiStore.getState().setQuote(draft)
+      toastActions.add(
+        t('The summary by {{model}} is in the input box: edit it and send.', { model: synthesizer }),
+        5000
+      )
+    } catch (e) {
+      if (!controller.current.signal.aborted) {
+        toastActions.add(`${t('Could not merge the answers')}: ${e instanceof Error ? e.message : String(e)}`, 6000)
+      }
+    } finally {
+      setMerging(false)
+    }
+  }
 
   useEffect(() => {
     if (forks.lists.length > prevLength.current) {
@@ -597,6 +635,21 @@ function ForkNav(props: { sessionId: string; msgId: string; forks: NonNullable<S
       >
         <IconChevronRight />
       </ActionIcon>
+      {versions && versions.answers.length >= 2 && (
+        <Tooltip label={t('Merge the answers into one')} withArrow>
+          <ActionIcon
+            variant="subtle"
+            size={20}
+            radius="xl"
+            color="chatbox-tertiary"
+            aria-label={t('Merge the answers into one') ?? 'Merge the answers into one'}
+            disabled={merging}
+            onClick={() => void merge()}
+          >
+            {merging ? <Loader size={12} /> : <IconGitMerge size={16} />}
+          </ActionIcon>
+        </Tooltip>
+      )}
     </Flex>
   )
 }
