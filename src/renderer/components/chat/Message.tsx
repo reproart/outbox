@@ -177,6 +177,8 @@ const _Message: FC<Props> = (props) => {
     })
     if (note) toastActions.add(t('Saved to notes'), 2000)
   }, [msg, sessionId, t])
+  // the whole message can be saved once it has its text: the button is next to Copy
+  const canSaveNote = !msg.generating && getMessageText(msg, false, false).trim() !== ''
 
   // 复制特定 reasoning 内容
   const onCopyReasoningContent =
@@ -390,6 +392,11 @@ const _Message: FC<Props> = (props) => {
               icon: IconCopy,
               onClick: onCopyMsg,
             },
+            canSaveNote && {
+              text: t('Save to notes'),
+              icon: IconNotes,
+              onClick: onSaveNote,
+            },
             !msg.generating &&
               props.sessionType === 'picture' &&
               msg.role === 'assistant' && {
@@ -405,15 +412,6 @@ const _Message: FC<Props> = (props) => {
               text: t('Save as Markdown'),
               icon: IconMarkdown,
               onClick: onSaveMarkdown,
-            },
-          ]
-        : []),
-      ...(getMessageText(msg, false, false).trim() !== '' && !msg.generating
-        ? [
-            {
-              text: t('Save to notes'),
-              icon: IconNotes,
-              onClick: onSaveNote,
             },
           ]
         : []),
@@ -469,6 +467,8 @@ const _Message: FC<Props> = (props) => {
       onGenerateMore,
       onEditClick,
       onCopyMsg,
+      canSaveNote,
+      onSaveNote,
       msg.model,
       props.sessionType,
     ]
@@ -689,6 +689,7 @@ const _Message: FC<Props> = (props) => {
         {!(props.sessionType === 'picture' && msg.role === 'assistant') && (
           <MessageActionIcon icon={IconCopy} tooltip={t('Copy')} onClick={onCopyMsg} />
         )}
+        {canSaveNote && <MessageActionIcon icon={IconNotes} tooltip={t('Save to notes')} onClick={onSaveNote} />}
         {!msg.generating && props.sessionType === 'picture' && msg.role === 'assistant' && (
           <MessageActionIcon icon={IconPhotoPlus} tooltip={t('Generate More Images Below')} onClick={onGenerateMore} />
         )}

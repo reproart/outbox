@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
 import { useUIStore } from '@/stores/uiStore'
+import { isEmptyArea } from './empty-area'
 import { NoteText } from './NoteText'
 import { TagSuggestions } from './TagSuggestions'
 
@@ -116,6 +117,12 @@ export function NoteCard(props: NoteCardProps) {
     <div
       className="border-0 border-b border-solid border-chatbox-border-primary py-4 last:border-b-0"
       data-testid="note-card"
+      // a double click on an empty place (not on text, which selects a word) folds or unfolds a long note
+      onDoubleClick={(e) => {
+        if (!tall || !isEmptyArea(e.target as Element, e.clientX, e.clientY)) return
+        window.getSelection()?.removeAllRanges()
+        toggleExpanded()
+      }}
     >
       <Flex justify="space-between" align="center" gap="xs" mb={6}>
         <Text size="xs" c="chatbox-tertiary">
@@ -150,7 +157,10 @@ export function NoteCard(props: NoteCardProps) {
         </div>
         {cut && (
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-12"
+            aria-hidden
+            // the folded end of a note unfolds it with a click (the button below says so too)
+            onClick={toggleExpanded}
+            className="absolute inset-x-0 bottom-0 h-12 cursor-pointer"
             style={{
               background: 'linear-gradient(to bottom, transparent, var(--rebox-canvas, var(--mantine-color-body)))',
             }}

@@ -1592,5 +1592,7 @@
   "Read document map": "Читать карту документа",
   "List document maps": "Список карт документов",
   "Write document map": "Записать карту документа",
-  "Text width": "Ширина текста"
+  "Text width": "Ширина текста",
+  "No tags in the notes yet.": "В заметках пока нет тегов.",
+  "Clear the filter": "Сбросить фильтр"
 }

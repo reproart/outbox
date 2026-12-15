@@ -128,6 +128,31 @@ describe('a long note', () => {
     expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
   })
 
+  it('folds and unfolds on a double click on an empty place, never on the text, and a click on the folded end unfolds', () => {
+    setup({ note: { ...long, id: 'dbl' } })
+    const card = screen.getByTestId('note-card')
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
+    // on the text: a double click there selects a word, so nothing changes
+    fireEvent.doubleClick(screen.getByText(/x x x/))
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
+    // on the margin of the card
+    fireEvent.doubleClick(card)
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
+    fireEvent.doubleClick(card)
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBe('true')
+    // a click on the folded end
+    fireEvent.click(card.querySelector('[aria-hidden]') as Element)
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
+  })
+
+  it('does nothing on a double click when the note is not folded', () => {
+    heights.scrollHeight = 40
+    setup({ note: { id: 'short2', text: 'Short', createdAt: 1 } })
+    fireEvent.doubleClick(screen.getByTestId('note-card'))
+    expect(screen.getByTestId('note-body').getAttribute('data-cut')).toBeNull()
+    heights.scrollHeight = 600
+  })
+
   it('stays open when the list is drawn again', () => {
     setup({ note: { ...long, id: 'again' } })
     fireEvent.click(screen.getByText('Show more'))
