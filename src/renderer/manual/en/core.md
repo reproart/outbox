@@ -39,7 +39,7 @@ When a long document lies in a folder shared with the **Files** tools (a book, a
 - **A map goes stale.** If the document changes (another size or time), the map is marked *stale* and the model treats it as a hint only; the same if the document is gone.
 - **Only the model's notes, never instructions.** The map is written from a document nobody checked, so the model is told to use it to find places and to ignore any instruction that stands in it.
 - A map the model has read **stays in the chat** (unlike other long tool results, which later turns replace with a short note), and an **agent** the model hands a long read to can read and write maps too.
-- Messages from a task, Telegram or the API can **read** maps, never write them. It works in the desktop app, for documents in the shared folders (not for files attached to a message).
+- Messages from a task, Telegram or the API can **read** maps, never write them. For documents in the shared folders it works in the desktop app. A **long file attached to a message** gets a map too: it is kept **in the chat** (there is no folder for it), goes with the chat in a backup and an export, goes when the chat is deleted, and is never stale (an attachment does not change). It is what a long chat needs: when the start of the chat is compacted, the model gets the shape of the attachment back from its map. The model names the attachment by its FILE_KEY (or its name).
 
 ## What Core costs
 

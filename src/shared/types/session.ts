@@ -1,6 +1,7 @@
 import type { LanguageModelUsage } from 'ai'
 import { z } from 'zod'
 import { ArtifactSchema } from '../artifacts'
+import { ChatMapSchema } from '../doc-maps'
 import { SessionSettingsSchema } from '../types/settings'
 import { ModelProviderEnum } from './provider'
 
@@ -380,6 +381,8 @@ export const SessionSchema = z.object({
   hidden: z.boolean().optional(), // Hidden from session list (e.g., migrated picture sessions)
   // Rebox: documents the model made for the chat (Core server), shown in the panel next to it
   artifacts: z.array(ArtifactSchema).optional().catch(undefined),
+  // Rebox: maps of long attachments the model wrote (Core), kept with the chat (see shared/doc-maps.ts)
+  docMaps: z.array(ChatMapSchema).optional().catch(undefined),
   createdByApi: z.boolean().optional(), // Rebox: made through the local API, which may then delete it again
   copilotId: z.string().optional(),
   // Rebox: the skills of the copilot the chat was started from, as they were then (see shared/skills.ts)

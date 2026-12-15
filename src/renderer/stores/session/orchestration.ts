@@ -271,8 +271,8 @@ export async function orchestrateGeneration(
       appHelp: coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers)
         ? { search: (query) => helpForModel(query), contents: contentsFor }
         : undefined,
-      // Core: maps of long documents from the shared folders (written only where the user allowed changes, and not for
-      // a message that nobody watches)
+      // Core: maps of long documents (files of the shared folders, written only where the user allowed changes; and the
+      // attachments of this chat, kept in the chat), none written for a message that nobody watches
       docMaps: docMapAccessFor({
         enabledBuiltinServers: globalSettings.mcp?.enabledBuiltinServers,
         chatServers: settings.mcpServers,
@@ -280,6 +280,8 @@ export async function orchestrateGeneration(
         allowWrite: globalSettings.mcp?.fileAccess?.allowWrite,
         restricted: !!(answeredUserMessage?.telegram || answeredUserMessage?.scheduled || answeredUserMessage?.api),
         desktop: platform.type === 'desktop',
+        sessionId: session.id,
+        messages,
       }),
       // Core: tasks that the model makes need the user's yes, and not from a message that no one is there to watch
       tasks:

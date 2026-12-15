@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { isStale, mapFileName, parseMap, renderMap } from './doc-maps'
+import {
+  attachmentKeyFor,
+  attachmentKeysOf,
+  cleanChatMaps,
+  isStale,
+  mapFileName,
+  parseMap,
+  renderMap,
+} from './doc-maps'
 
 const header = {
   source: 'reports/q1: final.txt',
@@ -52,5 +60,54 @@ describe('mapFileName', () => {
     const name = mapFileName(`x/${'я'.repeat(300)}:*?<>|.pdf`)
     expect(name).not.toMatch(/[:*?<>|]/)
     expect(name.length).toBeLessThan(120)
+  })
+})
+
+describe('maps of attachments', () => {
+  const messages = [
+    {
+      id: 'm1',
+      role: 'user',
+      contentParts: [],
+      files: [
+        { id: 'a', name: 'inline.txt', fileType: 'text/plain', storageKey: 'k-inline' },
+        { id: 'b', name: 'big.pdf', fileType: 'application/pdf', ragMode: 'session-retrieval', sessionAttachmentId: 7 },
+        { id: 'c', name: 'local.md', fileType: 'text/markdown', localPath: '/home/u/local.md' },
+        { id: 'd', name: 'nokey.bin', fileType: 'x' },
+      ],
+      links: [{ id: 'l', title: 'A page', url: 'https://x', storageKey: 'k-link' }],
+    },
+  ] as never
+
+  it('are found by the FILE_KEY the model sees in the attachment block', () => {
+    expect([...attachmentKeysOf(messages)]).toEqual([
+      ['k-inline', 'inline.txt'],
+      ['session-attachment:7', 'big.pdf'],
+      ['local:/home/u/local.md', 'local.md'],
+      ['k-link', 'A page'],
+    ])
+  })
+
+  it('are named by the key, or by the name when it is the name of one attachment only', () => {
+    const keys = attachmentKeysOf(messages)
+    expect(attachmentKeyFor('k-inline', keys)).toBe('k-inline')
+    expect(attachmentKeyFor('big.pdf', keys)).toBe('session-attachment:7')
+    expect(attachmentKeyFor('unknown', keys)).toBeNull()
+    keys.set('k-2', 'inline.txt')
+    expect(attachmentKeyFor('inline.txt', keys)).toBeNull()
+  })
+
+  it('are read back from a chat: valid ones only, each key once, the last twenty', () => {
+    const raw = [
+      { key: 'a', name: 'A', map: 'm1', madeAt: 1 },
+      { key: 'a', name: 'A', map: 'm2', madeAt: 2 },
+      { key: 'b', name: 'B', map: '  ', madeAt: 3 },
+      { key: 'c', map: 'x', madeAt: 4 },
+      null,
+    ]
+    expect(cleanChatMaps(raw).map((m) => m.key)).toEqual(['a'])
+    const many = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}`, name: 'n', map: 'x', madeAt: i }))
+    expect(cleanChatMaps(many)).toHaveLength(20)
+    expect(cleanChatMaps(undefined)).toEqual([])
   })
 })

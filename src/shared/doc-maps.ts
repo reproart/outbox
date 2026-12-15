@@ -6,6 +6,9 @@
  * so that a changed document is noticed.
  */
 
+import { z } from 'zod'
+import type { Message } from './types'
+
 export const MAPS_DIR = '.rebox/maps'
 export const MAP_MAX_CHARS = 20_000
 export const MAPS_LISTED_MAX = 100
@@ -68,11 +71,70 @@ export type MapWriteResult = { ok: true; map: string; source: string; chars: num
 
 export type MapReadResult =
   | { exists: false; source?: string; error?: string }
-  | { exists: true; source: string; made: string; stale: boolean; reason?: string; map: string }
+  | { exists: true; source: string; name?: string; made: string; stale: boolean; reason?: string; map: string }
 
 export interface MapListed {
   source: string
+  /** a map of an attachment: the file's name (the source is its key) */
+  name?: string
   made: string
   stale: boolean
   chars: number
+}
+
+// ── maps of attachments: kept in the chat, as artifacts are ──────────────────────────────────────────────────────────
+
+/**
+ * A long file attached to a message has no folder to keep a map in, so its map is kept in the chat itself: it goes with
+ * the chat in a backup and an export, and goes when the chat is deleted. It is there for what a long chat loses: when the
+ * start of the chat is compacted, the document is only a preview of its first lines, and the map is how the model gets
+ * its shape back. An attachment does not change, so its map is never stale.
+ */
+export const ChatMapSchema = z.object({
+  /** the FILE_KEY of the attachment */
+  key: z.string(),
+  name: z.string(),
+  map: z.string(),
+  madeAt: z.number(),
+})
+export type ChatMap = z.infer<typeof ChatMapSchema>
+export const CHAT_MAPS_MAX = 20
+
+/** The attachments of a chat, by the FILE_KEY the model sees in the attachment block, with their names */
+export function attachmentKeysOf(messages: Message[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of messages) {
+    for (const f of m.files ?? []) {
+      const key =
+        f.ragMode === 'session-retrieval'
+          ? f.sessionAttachmentId
+            ? `session-attachment:${f.sessionAttachmentId}`
+            : (f.storageKey ?? f.id)
+          : f.storageKey
+            ? f.storageKey
+            : f.localPath
+              ? `local:${f.localPath}`
+              : null
+      if (key) out.set(key, f.name)
+    }
+    for (const l of m.links ?? []) if (l.storageKey) out.set(l.storageKey, l.title)
+  }
+  return out
+}
+
+/** The key of the attachment a `source` names: its FILE_KEY, or its name when that is the name of just one attachment */
+export function attachmentKeyFor(source: string, attachments: Map<string, string>): string | null {
+  if (attachments.has(source)) return source
+  const named = [...attachments.entries()].filter(([, name]) => name === source)
+  return named.length === 1 ? named[0][0] : null
+}
+
+export function cleanChatMaps(raw: unknown): ChatMap[] {
+  if (!Array.isArray(raw)) return []
+  const out: ChatMap[] = []
+  for (const item of raw) {
+    const parsed = ChatMapSchema.safeParse(item)
+    if (parsed.success && parsed.data.map.trim() && !out.some((m) => m.key === parsed.data.key)) out.push(parsed.data)
+  }
+  return out.slice(-CHAT_MAPS_MAX)
 }

@@ -257,6 +257,7 @@ Needs the Files server on with a shared folder (for example `/tmp/rebox-plan`), 
 | DM9 | delete `doc.md`, read again | `"stale":true`, reason `The document is gone.` |
 | DM10 | with *Allow changes* off for the folder, as DM6 | the result has `saved:false` and an error, or the tool is absent from the tail; nothing is written |
 | DM11 | a map longer than 20 000 characters, as DM6 | `saved:false`, error `too long` |
+| DM13 | **By hand in the window:** attach a long file (over 500 lines) to a message, then type `[[tool:doc_map_write:{"source":"<the file's name>","map":"# Parts"}]]` and `[[tool:doc_map_read:{"source":"<the file's name>"}]]` | the write answers `saved:true` with a map `(kept in this chat) <FILE_KEY>`; the read gives `exists:true`, `stale:false`, the name and the text; the chat's JSON has `docMaps`; no `.rebox` appears in any folder; the tools are offered with no folder shared |
 | DM12 | make `.rebox` a link to a folder outside, as DM6 | `saved:false`; nothing is written outside |
 
 ## 9. B: behaviour with a real model (L2)
