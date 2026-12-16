@@ -23,6 +23,18 @@ const DTYPE_F16 = 1
 
 export const VOCAB_FILE = 'vocab.json'
 export const EMBEDDINGS_FILE = 'embeddings.bin'
+/**
+ * Optional: the Unigram log-probability of every token (float32, little-endian, one per vocab row, from
+ * tokenizer.json). With it the model tokenizes exactly like model2vec's reference implementation
+ * (NFKC + spaced punctuation + Viterbi over these scores, unknown characters dropped), so its vectors
+ * match the Python library's. Without it (a folder from go_proxy_min, or an install from before this
+ * file existed) the model keeps the greedy longest-match walk and its old vectors.
+ */
+export const SCORES_FILE = 'scores.bin'
+const UNK_TOKEN = '<unk>'
+/** HF Unigram: tokens missing from the vocabulary get this much below the lowest score */
+const UNK_PENALTY = 10
+const PUNCTUATION = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g
 
 /** Distinct words remembered by the tokenizer; natural text repeats a small set of words, so this stays small. */
 const WORD_CACHE_LIMIT = 100_000
@@ -105,6 +117,14 @@ function isGoSpace(ch: string): boolean {
   return ch === '\u0085' || (ch !== '\ufeff' && /\s/u.test(ch))
 }
 
+/**
+ * What the model's own tokenizer does to a text before Unigram: NFKC, ASCII punctuation set off with
+ * spaces, whitespace collapsed and trimmed (the normalizer in its tokenizer.json).
+ */
+export function normalizeForModel(text: string): string {
+  return text.normalize('NFKC').replace(PUNCTUATION, ' $& ').replace(/\s+/gu, ' ').trim()
+}
+
 export class StaticModel {
   readonly dim: number
   readonly vocabSize: number
@@ -120,13 +140,29 @@ export class StaticModel {
    */
   private readonly wordsAreIndependent: boolean
   private readonly wordCache = new Map<string, number[]>()
+  /** the same for the Unigram path: a word has different tokens there, so it gets its own cache */
+  private readonly unigramWordCache = new Map<string, number[]>()
+  /** Unigram scores per token row; when present the model tokenizes like the reference (see SCORES_FILE) */
+  private readonly scores?: Float32Array
+  private readonly unkId: number
+  private readonly unkScore: number
 
-  private constructor(vocab: Map<string, number>, dim: number, matrix: { f16?: Uint16Array; f32?: Float32Array }) {
+  private constructor(
+    vocab: Map<string, number>,
+    dim: number,
+    matrix: { f16?: Uint16Array; f32?: Float32Array },
+    scores?: Float32Array
+  ) {
     this.vocab = vocab
     this.vocabSize = vocab.size
     this.dim = dim
     this.f16 = matrix.f16
     this.f32 = matrix.f32
+    this.scores = scores
+    this.unkId = vocab.get(UNK_TOKEN) ?? -1
+    let lowest = 0
+    if (scores) for (let i = 0; i < scores.length; i++) if (scores[i] < lowest) lowest = scores[i]
+    this.unkScore = lowest - UNK_PENALTY
     this.maxLenByFirst = new Map()
     let independent = true
     for (const token of vocab.keys()) {
@@ -143,10 +179,16 @@ export class StaticModel {
     const vocabJson = JSON.parse(await readFile(path.join(dir, VOCAB_FILE), 'utf8')) as Record<string, number>
     const vocab = new Map(Object.entries(vocabJson))
     const data = await readFile(path.join(dir, EMBEDDINGS_FILE))
-    return StaticModel.fromBuffers(vocab, data)
+    const scoresFile = await readFile(path.join(dir, SCORES_FILE)).catch(() => null)
+    return StaticModel.fromBuffers(vocab, data, scoresFile ? parseScores(scoresFile, vocab.size) : undefined)
   }
 
-  static fromBuffers(vocab: Map<string, number>, data: Buffer): StaticModel {
+  /** True when this model tokenizes like the reference implementation (it has Unigram scores). */
+  get exactTokenizer(): boolean {
+    return this.scores !== undefined
+  }
+
+  static fromBuffers(vocab: Map<string, number>, data: Buffer, scores?: Float32Array): StaticModel {
     if (data.length < 8) throw new Error(`embeddings file too small: ${data.length} bytes`)
     const isV1 = MAGIC.every((b, i) => data[i] === b)
     if (!isV1) {
@@ -157,7 +199,7 @@ export class StaticModel {
       const expected = 8 + storedVocab * dim * 4
       if (data.length !== expected)
         throw new Error(`embeddings size mismatch: expected ${expected}, got ${data.length}`)
-      return new StaticModel(vocab, dim, { f32: copyFloat32(data, 8, storedVocab * dim) })
+      return new StaticModel(vocab, dim, { f32: copyFloat32(data, 8, storedVocab * dim) }, scores)
     }
     if (data.length < 16) throw new Error('v1 embeddings file too small')
     const version = data[4]
@@ -170,13 +212,13 @@ export class StaticModel {
       const expected = 16 + storedVocab * dim * 2
       if (data.length !== expected)
         throw new Error(`f16 embeddings size mismatch: expected ${expected}, got ${data.length}`)
-      return new StaticModel(vocab, dim, { f16: viewUint16(data, 16, storedVocab * dim) })
+      return new StaticModel(vocab, dim, { f16: viewUint16(data, 16, storedVocab * dim) }, scores)
     }
     if (dtype === DTYPE_F32) {
       const expected = 16 + storedVocab * dim * 4
       if (data.length !== expected)
         throw new Error(`f32 embeddings size mismatch: expected ${expected}, got ${data.length}`)
-      return new StaticModel(vocab, dim, { f32: copyFloat32(data, 16, storedVocab * dim) })
+      return new StaticModel(vocab, dim, { f32: copyFloat32(data, 16, storedVocab * dim) }, scores)
     }
     throw new Error(`unsupported embeddings dtype ${dtype} (0=f32, 1=f16)`)
   }
@@ -223,9 +265,64 @@ export class StaticModel {
     return ids
   }
 
+  /**
+   * Tokens of a text the way this model reads it: with Unigram scores, the reference pipeline
+   * (normalize, ▁ for spaces, Viterbi per word, unknown characters dropped); without them, the greedy walk.
+   */
+  tokenizeText(text: string): number[] {
+    if (!this.scores) return this.tokenize(spPrefix(text))
+    const normalized = normalizeForModel(text)
+    if (!normalized) return []
+    const ids: number[] = []
+    for (const word of `▁${normalized.replace(/ /g, '▁')}`.split(/(?=▁)/u)) {
+      let wordIds = this.unigramWordCache.get(word)
+      if (!wordIds) {
+        wordIds = this.viterbi(word)
+        if (this.unigramWordCache.size >= WORD_CACHE_LIMIT) this.unigramWordCache.clear()
+        this.unigramWordCache.set(word, wordIds)
+      }
+      for (const id of wordIds) if (id !== this.unkId) ids.push(id)
+    }
+    return ids
+  }
+
+  /** Best segmentation of one word by total Unigram score; a character no token covers becomes the unknown token. */
+  private viterbi(word: string): number[] {
+    const scores = this.scores as Float32Array
+    const chars = Array.from(word)
+    const n = chars.length
+    const best = new Float64Array(n + 1).fill(Number.NEGATIVE_INFINITY)
+    const from = new Int32Array(n + 1)
+    const via = new Int32Array(n + 1)
+    best[0] = 0
+    for (let i = 0; i < n; i++) {
+      if (best[i] === Number.NEGATIVE_INFINITY) continue
+      const maxLen = Math.min(this.maxLenByFirst.get(chars[i]) ?? 0, n - i)
+      for (let len = 1; len <= maxLen; len++) {
+        const id = this.vocab.get(chars.slice(i, i + len).join(''))
+        if (id === undefined) continue
+        const total = best[i] + scores[id]
+        if (total > best[i + len]) {
+          best[i + len] = total
+          from[i + len] = i
+          via[i + len] = id
+        }
+      }
+      const unk = best[i] + this.unkScore
+      if (unk > best[i + 1]) {
+        best[i + 1] = unk
+        from[i + 1] = i
+        via[i + 1] = this.unkId
+      }
+    }
+    const ids: number[] = []
+    for (let at = n; at > 0; at = from[at]) ids.push(via[at])
+    return ids.reverse()
+  }
+
   /** Unit-length embedding; a zero vector when no token is known. */
   encode(text: string): Float32Array {
-    const ids = this.tokenize(spPrefix(text))
+    const ids = this.tokenizeText(text)
     const sum = new Float32Array(this.dim)
     if (ids.length === 0) return sum
     const dim = this.dim
@@ -251,6 +348,13 @@ export class StaticModel {
     if (norm > 0) for (let j = 0; j < dim; j++) sum[j] /= norm
     return sum
   }
+}
+
+function parseScores(file: Buffer, vocabSize: number): Float32Array {
+  if (file.length !== vocabSize * 4) {
+    throw new Error(`${SCORES_FILE} has ${file.length / 4} scores, vocab.json has ${vocabSize} tokens`)
+  }
+  return copyFloat32(file, 0, vocabSize)
 }
 
 function checkVocab(stored: number, actual: number) {

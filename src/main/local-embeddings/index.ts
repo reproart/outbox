@@ -13,7 +13,7 @@ import {
 } from '../../shared/local-embeddings'
 import { getSettings } from '../store-node'
 import { getLogger } from '../util'
-import { EMBEDDINGS_FILE, float32BitsToFloat16, StaticModel, VOCAB_FILE } from './model2vec'
+import { EMBEDDINGS_FILE, float32BitsToFloat16, SCORES_FILE, StaticModel, VOCAB_FILE } from './model2vec'
 
 const log = getLogger('local-embeddings')
 
@@ -163,6 +163,18 @@ export function extractVocab(tokenizerJson: string): Record<string, number> {
   throw new Error('tokenizer.json has no model.vocab')
 }
 
+/** tokenizer.json → the Unigram score of every vocabulary row (same order as extractVocab ids), as float32 bytes. */
+export function extractScores(tokenizerJson: string): Uint8Array {
+  const parsed = JSON.parse(tokenizerJson) as { model?: { vocab?: unknown } }
+  const raw = parsed.model?.vocab
+  if (!Array.isArray(raw)) throw new Error('tokenizer.json has no Unigram vocab with scores')
+  const scores = new Float32Array(raw.length)
+  raw.forEach((pair, id) => {
+    scores[id] = Number((pair as unknown[])[1])
+  })
+  return new Uint8Array(scores.buffer)
+}
+
 /** Streams the F32 "embeddings" tensor out of model.safetensors into a v1 float16 embeddings.bin. */
 export async function convertSafetensorsToF16(src: string, dest: string, vocabSize: number): Promise<void> {
   const fd = await open(src, 'r')
@@ -241,6 +253,10 @@ export async function downloadModel(): Promise<void> {
     const vocab = extractVocab(await readFile(path.join(workDir, HF_FILES.tokenizer), 'utf8'))
     const size = Object.keys(vocab).length
     await writeFile(path.join(workDir, VOCAB_FILE), JSON.stringify(vocab))
+    await writeFile(
+      path.join(workDir, SCORES_FILE),
+      extractScores(await readFile(path.join(workDir, HF_FILES.tokenizer), 'utf8'))
+    )
     await convertSafetensorsToF16(path.join(workDir, HF_FILES.weights), path.join(workDir, EMBEDDINGS_FILE), size)
     await rm(path.join(workDir, HF_FILES.weights), { force: true })
     await rm(path.join(workDir, HF_FILES.tokenizer), { force: true })

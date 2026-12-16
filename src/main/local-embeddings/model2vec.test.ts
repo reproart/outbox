@@ -6,8 +6,10 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir() } }))
 vi.mock('../store-node', () => ({ getSettings: () => ({}) }))
 
-const { cosine, float16ToFloat32, float32ToFloat16, spPrefix, StaticModel } = await import('./model2vec')
-const { convertSafetensorsToF16, extractVocab } = await import('./index')
+const { cosine, float16ToFloat32, float32ToFloat16, normalizeForModel, spPrefix, StaticModel } = await import(
+  './model2vec'
+)
+const { convertSafetensorsToF16, extractScores, extractVocab } = await import('./index')
 
 /** Concatenates into a plain Uint8Array: the pinned @types/node 20 Buffer doesn't type-check as one on TS 5.9 */
 function bytes(...parts: Buffer[]): Uint8Array {
@@ -136,6 +138,108 @@ describe('tokenize: word cache', () => {
     // whole-string greedy prefers the token that spans the boundary; a per-word split would not
     expect(m.tokenizeGreedy('▁a▁b')).toEqual([1])
     expect(m.tokenize('▁a▁b')).toEqual([1])
+  })
+})
+
+describe('normalizeForModel', () => {
+  it('does what the model tokenizer does before Unigram', () => {
+    expect(normalizeForModel('Привет, мир! Это тест.')).toBe('Привет , мир ! Это тест .')
+    expect(normalizeForModel('  a   b\t\nc  ')).toBe('a b c')
+    expect(normalizeForModel('ＦＵＬＬ ｔｅｘｔ １２３')).toBe('FULL text 123') // NFKC
+    expect(normalizeForModel('ﬁnancial ﬂow')).toBe('financial flow')
+    // a decomposed "й" (what macOS file names can hold) equals the composed one
+    expect(normalizeForModel('Йога'.normalize('NFD'))).toBe(normalizeForModel('Йога'))
+    expect(normalizeForModel('a/b?c=d')).toBe('a / b ? c = d')
+    expect(normalizeForModel('   ')).toBe('')
+  })
+})
+
+/** A model with token scores, 2-d embeddings whose rows are given */
+function scoredModel(tokens: [string, number][]) {
+  const vocab = new Map(tokens.map(([t], i) => [t, i]))
+  const head = Buffer.alloc(16)
+  head.set([0x4d, 0x32, 0x56, 0x00, 1, 0, 0, 0])
+  head.writeUInt32LE(tokens.length, 8)
+  head.writeUInt32LE(2, 12)
+  const body = Buffer.alloc(tokens.length * 2 * 4)
+  tokens.forEach((_, i) => {
+    body.writeFloatLE(i + 1, i * 8)
+    body.writeFloatLE(1, i * 8 + 4)
+  })
+  return StaticModel.fromBuffers(
+    vocab,
+    Buffer.from(bytes(head, body).buffer),
+    Float32Array.from(tokens.map(([, s]) => s))
+  )
+}
+
+describe('Unigram tokenizer (with scores)', () => {
+  const tokens: [string, number][] = [
+    ['<unk>', 0],
+    ['▁ab', -5],
+    ['▁a', -1],
+    ['b', -1],
+    ['▁c', -2],
+    ['▁', -3],
+  ]
+
+  it('takes the best-scoring segmentation, not the longest match', () => {
+    const m = scoredModel(tokens)
+    // "▁ab" would be the longest match; ▁a + b scores -2 against -5
+    expect(m.tokenizeText('ab')).toEqual([2, 3])
+    // the same vocabulary without scores keeps the old greedy result
+    const greedy = StaticModel.fromBuffers(
+      new Map(tokens.map(([t], i) => [t, i])),
+      (() => {
+        const head = Buffer.alloc(16)
+        head.set([0x4d, 0x32, 0x56, 0x00, 1, 0, 0, 0])
+        head.writeUInt32LE(tokens.length, 8)
+        head.writeUInt32LE(2, 12)
+        return Buffer.from(bytes(head, Buffer.alloc(tokens.length * 8)).buffer)
+      })()
+    )
+    expect(greedy.exactTokenizer).toBe(false)
+    expect(greedy.tokenizeText('ab')).toEqual([1])
+    expect(m.exactTokenizer).toBe(true)
+  })
+
+  it('drops characters the vocabulary does not cover, and normalizes first', () => {
+    const m = scoredModel(tokens)
+    expect(m.tokenizeText('ab ёё c')).toEqual([2, 3, 5, 4]) // ёё → unknown, dropped; the lone ▁ stays a token
+    expect(m.tokenizeText('')).toEqual([])
+    expect(Array.from(m.encode('')).every((x) => x === 0)).toBe(true)
+  })
+
+  it('rejects a scores file that does not fit the vocabulary', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'm2v-scores-'))
+    try {
+      await writeFile(path.join(dir, 'vocab.json'), JSON.stringify({ '▁a': 0, b: 1 }))
+      const head = Buffer.alloc(16)
+      head.set([0x4d, 0x32, 0x56, 0x00, 1, 0, 0, 0])
+      head.writeUInt32LE(2, 8)
+      head.writeUInt32LE(2, 12)
+      await writeFile(path.join(dir, 'embeddings.bin'), bytes(head, Buffer.alloc(16)))
+      await writeFile(path.join(dir, 'scores.bin'), new Uint8Array(4)) // one score for two tokens
+      await expect(StaticModel.load(dir)).rejects.toThrow(/scores/)
+      await writeFile(path.join(dir, 'scores.bin'), new Uint8Array(8))
+      expect((await StaticModel.load(dir)).exactTokenizer).toBe(true)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('reads the scores out of tokenizer.json in vocabulary order', () => {
+    const json = JSON.stringify({
+      model: {
+        vocab: [
+          ['<unk>', 0],
+          ['▁a', -1.5],
+          ['b', -2.25],
+        ],
+      },
+    })
+    expect(Array.from(new Float32Array(extractScores(json).buffer))).toEqual([0, -1.5, -2.25])
+    expect(() => extractScores(JSON.stringify({ model: { vocab: { a: 0 } } }))).toThrow(/scores/)
   })
 })
 
