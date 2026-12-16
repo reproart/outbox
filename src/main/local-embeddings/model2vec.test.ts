@@ -67,6 +67,78 @@ function tinyModel(dtype: 'f16' | 'f32') {
   return StaticModel.fromBuffers(vocab, Buffer.from(bytes(head, body).buffer))
 }
 
+/** A model with the given vocabulary (token → row) and a 2-d embedding per row (content irrelevant here). */
+function vocabModel(tokens: string[]) {
+  const vocab = new Map(tokens.map((t, i) => [t, i]))
+  const head = Buffer.alloc(16)
+  head.set([0x4d, 0x32, 0x56, 0x00, 1, 0, 0, 0]) // f32
+  head.writeUInt32LE(tokens.length, 8)
+  head.writeUInt32LE(2, 12)
+  const body = Buffer.alloc(tokens.length * 2 * 4)
+  tokens.forEach((_, i) => {
+    body.writeFloatLE(i + 1, i * 8)
+    body.writeFloatLE(1, i * 8 + 4)
+  })
+  return StaticModel.fromBuffers(vocab, Buffer.from(bytes(head, body).buffer))
+}
+
+describe('tokenize: word cache', () => {
+  // Words are independent here: every token holds ▁ only at its start.
+  const tokens = [
+    '▁',
+    '▁hel',
+    '▁hello',
+    '▁world',
+    '▁wor',
+    'ld',
+    'lo',
+    'h',
+    'e',
+    'l',
+    'o',
+    'w',
+    'r',
+    'd',
+    ',',
+    '.',
+    '▁а',
+    'б',
+    'в',
+  ]
+
+  it('gives exactly the plain greedy result, on random texts too', () => {
+    const m = vocabModel(tokens)
+    // a seeded generator: the same texts on every run
+    let seed = 12345
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff
+      return seed / 0x7fffffff
+    }
+    const alphabet = ['▁', 'h', 'e', 'l', 'o', 'w', 'r', 'd', ',', '.', 'а', 'б', 'в', 'x', 'ё']
+    for (let n = 0; n < 500; n++) {
+      const len = Math.floor(rand() * 40)
+      let text = ''
+      for (let i = 0; i < len; i++) text += alphabet[Math.floor(rand() * alphabet.length)]
+      expect(m.tokenize(text)).toEqual(m.tokenizeGreedy(text))
+    }
+    expect(m.tokenize('▁hello▁world▁hello')).toEqual(m.tokenizeGreedy('▁hello▁world▁hello'))
+    expect(m.tokenize('')).toEqual([])
+  })
+
+  it('does not change what encode returns', () => {
+    const m = vocabModel(tokens)
+    const first = Array.from(m.encode('hello world, hello'))
+    expect(Array.from(m.encode('hello world, hello'))).toEqual(first) // second call is served from the cache
+  })
+
+  it('falls back to the plain walk when a token has ▁ inside (a word boundary can be crossed)', () => {
+    const m = vocabModel(['▁a', '▁a▁b', '▁b'])
+    // whole-string greedy prefers the token that spans the boundary; a per-word split would not
+    expect(m.tokenizeGreedy('▁a▁b')).toEqual([1])
+    expect(m.tokenize('▁a▁b')).toEqual([1])
+  })
+})
+
 describe('StaticModel', () => {
   it('tokenizes greedily by longest match and skips unknown characters', () => {
     const m = tinyModel('f16')

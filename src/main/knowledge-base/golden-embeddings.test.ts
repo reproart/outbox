@@ -78,3 +78,20 @@ describe('golden set: words and meaning', () => {
     expect(unrelated.filter((r) => r.results.length > 0).map((r) => r.case.q)).toEqual([])
   }, 120_000)
 })
+
+describe('tokenizer on the real vocabulary', () => {
+  it('the word cache gives exactly the plain greedy tokens on real Russian and English text', async (ctx) => {
+    if (!ready) return ctx.skip()
+    const model = await embeddings.getLocalModel()
+    const { spPrefix } = await import('../local-embeddings/model2vec')
+    const texts = [...cases.map((c) => c.q), ...buildCorpus().map((c) => `${c.section ?? ''}\n${c.text}`)]
+    for (const text of texts) {
+      const prefixed = spPrefix(text)
+      expect(model.tokenize(prefixed)).toEqual(model.tokenizeGreedy(prefixed))
+    }
+    // and it is fast: the whole golden corpus, twice over, well under a second
+    const started = performance.now()
+    for (let i = 0; i < 2; i++) for (const text of texts) model.encode(text)
+    expect(performance.now() - started).toBeLessThan(1000)
+  }, 120_000)
+})
