@@ -1606,5 +1606,18 @@
   "a model": "какая-то модель",
   "Above is your answer to my question. I also got answers from other models ({{others}}), and {{synthesizer}} merged all the answers, yours included, into one summary, which is below. Treat it as material to work with, not as your earlier answer: where the answers disagreed, the summary says so.": "Выше твой ответ на мой вопрос. Я получил ещё ответы от других моделей ({{others}}), и {{synthesizer}} свёл все ответы, твой в том числе, в одну сводку, она ниже. Считай её материалом для работы, а не твоим прошлым ответом: где ответы расходились, в сводке это сказано.",
   "In the summary the answers are named: {{legend}}.": "В сводке ответы названы так: {{legend}}.",
-  "What I need: a final answer to my question that takes the summary into account.": "Что мне нужно: итоговый ответ на мой вопрос с учётом сводки."
+  "What I need: a final answer to my question that takes the summary into account.": "Что мне нужно: итоговый ответ на мой вопрос с учётом сводки.",
+  "This note was changed outside Rebox while you edited it. Overwrite it with your text?": "Эта заметка изменилась вне Rebox, пока вы её правили. Перезаписать вашим текстом?",
+  "This note was changed outside Rebox; try again.": "Заметка изменилась вне Rebox; попробуйте ещё раз.",
+  "No notes in this folder yet. Press \"+\" to write the first one.": "В этой папке пока нет заметок. Нажмите «+», чтобы написать первую.",
+  "Open in the notes app": "Открыть в приложении для заметок",
+  "Show in the folder": "Показать в папке",
+  "Showing the newest {{shown}} of {{total}} notes. Search or choose a tag to narrow the list.": "Показаны {{shown}} самых новых заметок из {{total}}. Уточните поиск или выберите тег.",
+  "The folder is large: only the first files were looked at.": "Папка большая: просмотрены только первые файлы.",
+  "Notes source": "Источник заметок",
+  "Notes folder": "Папка заметок",
+  "Change folder": "Сменить папку",
+  "Choose a folder": "Выбрать папку",
+  "Stop using it": "Не использовать",
+  "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.": "Папка с файлами .md и .txt (например, библиотека iA Writer) становится вторым списком на странице «Заметки», рядом с заметками, которые хранятся в Rebox. Rebox только читает, правит и создаёт там файлы заметок; удаление отправляет заметку в корзину. Файлы остаются вашими."
 }

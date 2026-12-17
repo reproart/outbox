@@ -1606,5 +1606,18 @@
   "a model": "a model",
   "Above is your answer to my question. I also got answers from other models ({{others}}), and {{synthesizer}} merged all the answers, yours included, into one summary, which is below. Treat it as material to work with, not as your earlier answer: where the answers disagreed, the summary says so.": "Above is your answer to my question. I also got answers from other models ({{others}}), and {{synthesizer}} merged all the answers, yours included, into one summary, which is below. Treat it as material to work with, not as your earlier answer: where the answers disagreed, the summary says so.",
   "In the summary the answers are named: {{legend}}.": "In the summary the answers are named: {{legend}}.",
-  "What I need: a final answer to my question that takes the summary into account.": "What I need: a final answer to my question that takes the summary into account."
+  "What I need: a final answer to my question that takes the summary into account.": "What I need: a final answer to my question that takes the summary into account.",
+  "This note was changed outside Rebox while you edited it. Overwrite it with your text?": "This note was changed outside Rebox while you edited it. Overwrite it with your text?",
+  "This note was changed outside Rebox; try again.": "This note was changed outside Rebox; try again.",
+  "No notes in this folder yet. Press \"+\" to write the first one.": "No notes in this folder yet. Press \"+\" to write the first one.",
+  "Open in the notes app": "Open in the notes app",
+  "Show in the folder": "Show in the folder",
+  "Showing the newest {{shown}} of {{total}} notes. Search or choose a tag to narrow the list.": "Showing the newest {{shown}} of {{total}} notes. Search or choose a tag to narrow the list.",
+  "The folder is large: only the first files were looked at.": "The folder is large: only the first files were looked at.",
+  "Notes source": "Notes source",
+  "Notes folder": "Notes folder",
+  "Change folder": "Change folder",
+  "Choose a folder": "Choose a folder",
+  "Stop using it": "Stop using it",
+  "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.": "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours."
 }

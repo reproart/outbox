@@ -24,6 +24,8 @@ import { MessageLayoutSelector } from '@/components/common/MessageLayoutPreview'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import SliderWithInput from '@/components/common/SliderWithInput'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
+import { notesFolder } from '@/packages/notes-folder'
+import platform from '@/platform'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -681,6 +683,48 @@ function ContextManagementSection() {
         )}
         onChange={(e) => setSettings({ notesForModel: e.currentTarget.checked })}
       />
+
+      {/* A folder of .md/.txt files (an iA Writer library...) as a second source on the Notes page */}
+      {platform.type === 'desktop' && <NotesFolderSetting />}
+    </Stack>
+  )
+}
+
+/** The notes folder: chosen here, shown on the Notes page next to the app's own notes (off until a folder is chosen) */
+function NotesFolderSetting() {
+  const { t } = useTranslation()
+  const folder = useSettingsStore((s) => s.notesFolder)
+  const setSettings = useSettingsStore((s) => s.setSettings)
+  return (
+    <Stack gap={6}>
+      <Text size="sm">{t('Notes folder')}</Text>
+      <Flex align="center" gap="xs" wrap="wrap">
+        {folder && (
+          <Text size="xs" truncate="start" maw={420} title={folder}>
+            <bdi>{folder}</bdi>
+          </Text>
+        )}
+        <Button
+          size="xs"
+          variant="light"
+          onClick={async () => {
+            const res = await notesFolder.choose()
+            if (!res.canceled) setSettings({ notesFolder: res.path })
+          }}
+        >
+          {folder ? t('Change folder') : t('Choose a folder')}
+        </Button>
+        {folder && (
+          <Button size="xs" variant="subtle" color="gray" onClick={() => setSettings({ notesFolder: undefined })}>
+            {t('Stop using it')}
+          </Button>
+        )}
+      </Flex>
+      <Text size="xs" c="chatbox-tertiary">
+        {t(
+          'A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.'
+        )}
+      </Text>
     </Stack>
   )
 }

@@ -41,7 +41,7 @@ import { copyToClipboard } from '@/packages/navigator'
 import { countWord } from '@/packages/word-count'
 import { answerFileName, embedLibraryPictures, markdownFileContent, type PictureData } from '@/utils/answer-file'
 import platform from '@/platform'
-import { saveNote } from '@/hooks/useNotes'
+import { saveNoteToCurrentSource } from '@/packages/notes-folder'
 import { getSession } from '@/stores/chatStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -170,12 +170,12 @@ const _Message: FC<Props> = (props) => {
   // the whole message as a note (a selected passage is saved from the button next to Reply)
   const onSaveNote = useCallback(async () => {
     const chat = await getSession(sessionId).catch(() => null)
-    const note = await saveNote(getMessageText(msg, false, false), {
+    const saved = await saveNoteToCurrentSource(getMessageText(msg, false, false), {
       sessionId,
       sessionName: chat?.name ?? '',
       messageId: msg.id,
     })
-    if (note) toastActions.add(t('Saved to notes'), 2000)
+    if (saved) toastActions.add(t('Saved to notes'), 2000)
   }, [msg, sessionId, t])
   // the whole message can be saved once it has its text: the button is next to Copy
   const canSaveNote = !msg.generating && getMessageText(msg, false, false).trim() !== ''

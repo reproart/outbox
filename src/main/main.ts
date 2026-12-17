@@ -55,6 +55,7 @@ import * as windowState from './window_state'
 import { setOcrCacheDir } from './pdf/ocr-cache'
 import { registerImageProtocol } from './answer-images-main'
 import { registerAppSchemes, registerArtifactProtocol } from './artifact-protocol'
+import { registerNotesFolderHandlers } from './notes-folder-ipc'
 import { registerOpenFolderHandlers } from './open-folder'
 import { registerVoiceHandlers } from './voice'
 import { registerZimHandlers, stopKiwix } from './zim'
@@ -994,6 +995,7 @@ ipcMain.handle('window:is-maximized', () => {
 registerZimHandlers()
 registerVoiceHandlers()
 registerOpenFolderHandlers()
+registerNotesFolderHandlers()
 registerShellAutoRunHandlers()
 registerFilesHandlers()
 registerConfigBackupHandlers()

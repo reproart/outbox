@@ -2,7 +2,7 @@ import { IconArrowBackUp, IconNotes } from '@tabler/icons-react'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { saveNote } from '@/hooks/useNotes'
+import { saveNoteToCurrentSource } from '@/packages/notes-folder'
 import { domToMarkdown } from '@/utils/dom-to-markdown'
 import { getSession } from '@/stores/chatStore'
 import * as toastActions from '@/stores/toastActions'
@@ -114,7 +114,7 @@ export const SelectionReply: FC = () => {
   const saveToNotes = useCallback(async () => {
     if (!pill) return
     const chat = pill.sessionId ? await getSession(pill.sessionId).catch(() => null) : null
-    const note = await saveNote(
+    const saved = await saveNoteToCurrentSource(
       pill.markdown ?? pill.text,
       pill.sessionId
         ? { sessionId: pill.sessionId, sessionName: chat?.name ?? '', messageId: pill.messageId }
@@ -122,7 +122,7 @@ export const SelectionReply: FC = () => {
     )
     window.getSelection()?.removeAllRanges()
     setPill(null)
-    if (note) toastActions.add(t('Saved to notes'), 2000)
+    if (saved) toastActions.add(t('Saved to notes'), 2000)
   }, [pill, t])
 
   if (!pill) return null

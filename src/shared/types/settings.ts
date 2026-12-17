@@ -477,6 +477,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   // stays where it was put by hand ('manual')
   // Rebox: the model may search the user's saved notes (off by default: what it reads goes to the provider)
   notesForModel: z.boolean().optional().catch(undefined),
+  // Rebox: a folder of .md/.txt files (an iA Writer library...) shown as a second source on the Notes page
+  notesFolder: z.string().optional().catch(undefined),
   // Rebox: the user's own commands for the model in the note editor (see shared/note-ai.ts)
   noteAiPresets: z
     .array(z.object({ id: z.string(), name: z.string(), instruction: z.string() }))

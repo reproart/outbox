@@ -24,6 +24,8 @@ export const uiStore = createStore(
         showSidebar: platform.type !== 'mobile',
         // Rebox: the tags the chat list is filtered by (see shared/tags.ts); every chosen tag narrows the list
         tagFilter: [] as string[],
+        // Rebox: which notes the notes page shows when a notes folder is chosen: the app's own, or the folder's
+        notesSource: 'rebox' as 'rebox' | 'folder',
         openSearchDialog: false,
         searchDialogGlobalOnly: false, // 是否只显示全局搜索（用于对话列表）
         openAboutDialog: false, // 是否展示相关信息的窗口
@@ -82,6 +84,7 @@ export const uiStore = createStore(
         },
 
         setTagFilter: (tagFilter: string[]) => set({ tagFilter }),
+        setNotesSource: (notesSource: 'rebox' | 'folder') => set({ notesSource, tagFilter: [] }),
         toggleTagFilter: (tag: string) =>
           set((state) => ({
             tagFilter: state.tagFilter.includes(tag)
