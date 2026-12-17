@@ -15,3 +15,11 @@ export interface LocalEmbeddingsStatus {
   total?: number
   error?: string
 }
+
+/**
+ * Version of the vectors the built-in model produces. Raise it whenever the same text starts giving another
+ * vector (tokenizer, truncation, model files): on the next start every index made by the model is rebuilt,
+ * because old vectors compared with new ones give wrong matches without any error.
+ * 1 = before the exact tokenizer; 2 = reference tokenizer + 512-token limit.
+ */
+export const LOCAL_EMBEDDING_SPACE = 2

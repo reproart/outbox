@@ -5,6 +5,7 @@ import { LibSQLVector } from '@mastra/libsql'
 import { app } from 'electron'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
+import { reindexForNewEmbeddingSpace } from './embedding-space'
 import { initSourceSchema } from './source-schema'
 
 const log = getLogger('knowledge-base:db')
@@ -126,6 +127,9 @@ export async function initializeDatabase() {
     // biome-ignore lint/suspicious/noExplicitAny: access internal property
     db = (vectorStore as any).turso
     await initDB(db)
+
+    // the built-in model gives other vectors than before: its knowledge bases are indexed again
+    await reindexForNewEmbeddingSpace(db)
 
     // Clean up any processing files left from previous session
     await cleanupProcessingFiles()

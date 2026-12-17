@@ -24,6 +24,11 @@ const fixture = JSON.parse(readFileSync(path.join(__dirname, 'reference-vectors.
   vector: number[]
 }[]
 
+const longFixture = JSON.parse(readFileSync(path.join(__dirname, 'reference-vectors-long.json'), 'utf8')) as {
+  text: string
+  vector: number[]
+}[]
+
 let ready = false
 beforeAll(
   async () => {
@@ -50,5 +55,20 @@ describe('reference parity', () => {
       .sort((a, b) => a.cos - b.cos)[0]
     // float16 storage costs a few 1e-7; a different token would cost far more
     expect(worst.cos, `worst: ${JSON.stringify(worst.text)}`).toBeGreaterThan(0.9999)
+  }, 120_000)
+
+  it('matches it on long texts too: the reference keeps the first 512 tokens of a text and no more', async (ctx) => {
+    if (!ready) return ctx.skip()
+    const model = await embeddings.getLocalModel()
+    if (!model.exactTokenizer) return ctx.skip()
+    const results = longFixture.map(({ text, vector }) => ({
+      text: `${text.slice(0, 40)}… (${text.length} characters)`,
+      cos: cosine(model.encode(text), vector),
+    }))
+    const worst = [...results].sort((a, b) => a.cos - b.cos)[0]
+    expect(
+      worst.cos,
+      `worst: ${JSON.stringify(worst)}; all: ${JSON.stringify(results.map((r) => r.cos.toFixed(5)))}`
+    ).toBeGreaterThan(0.9999)
   }, 120_000)
 })

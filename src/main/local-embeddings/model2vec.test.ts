@@ -203,6 +203,19 @@ describe('Unigram tokenizer (with scores)', () => {
     expect(m.exactTokenizer).toBe(true)
   })
 
+  it('reads only the first 512 tokens, unknown ones counted, like the reference model', () => {
+    const m = scoredModel(tokens)
+    // "▁c" is 1 token per word: 600 words give 600 tokens, 512 are kept
+    expect(m.tokenizeText(Array(600).fill('c').join(' '))).toHaveLength(512)
+    expect(m.tokenizeText(Array(512).fill('c').join(' '))).toHaveLength(512)
+    expect(m.tokenizeText(Array(511).fill('c').join(' '))).toHaveLength(511)
+    // an unknown character takes a place among the 512 (the reference cuts first and drops the unknown after)
+    expect(m.tokenizeText(`ёё ${Array(600).fill('c').join(' ')}`)).toHaveLength(510)
+    // the tail beyond the limit does not change the vector
+    const head = Array(512).fill('c').join(' ')
+    expect(Array.from(m.encode(`${head} ab ab ab`))).toEqual(Array.from(m.encode(head)))
+  })
+
   it('drops characters the vocabulary does not cover, and normalizes first', () => {
     const m = scoredModel(tokens)
     expect(m.tokenizeText('ab ёё c')).toEqual([2, 3, 5, 4]) // ёё → unknown, dropped; the lone ▁ stays a token

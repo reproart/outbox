@@ -78,22 +78,85 @@ function touch() {
   idleTimer.unref?.()
 }
 
+/**
+ * An install made before the exact tokenizer existed has no scores.bin. Its vectors would not match the reference
+ * model, so the file is fetched (2 MB: only tokenizer.json, checked by its SHA-256) instead of asking for a new 530 MB download.
+ * Only the app's own folder is upgraded: a folder chosen by the user holds somebody else's files.
+ */
+let scoresUpgrade: Promise<void> | null = null
+
+async function ensureScores(dir: string): Promise<void> {
+  if (await exists(path.join(dir, SCORES_FILE))) return
+  if (getSettings().localEmbeddings?.modelDir) {
+    throw new Error(
+      `${SCORES_FILE} is missing in the local embedding model folder ${dir}. Take the model files from the app's own download (Settings → Knowledge Base) or add ${SCORES_FILE}.`
+    )
+  }
+  scoresUpgrade ??= fetchScores(dir).finally(() => {
+    scoresUpgrade = null
+  })
+  await scoresUpgrade
+}
+
+async function exists(file: string): Promise<boolean> {
+  return stat(file).then(
+    (s) => s.isFile(),
+    () => false
+  )
+}
+
+async function fetchScores(dir: string): Promise<void> {
+  log.info('local embedding model has no scores.bin: fetching tokenizer.json to add it')
+  const tmp = path.join(dir, `${HF_FILES.tokenizer}.part`)
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), 120_000)
+  try {
+    const url = `https://huggingface.co/${HF_REPO}/resolve/${HF_REVISION}/${HF_FILES.tokenizer}`
+    await downloadFile(url, tmp, ctl.signal, () => undefined)
+    await verifyDownload(tmp, HF_SHA256[HF_FILES.tokenizer])
+    const scores = extractScores(await readFile(tmp, 'utf8'))
+    const vocabSize = Object.keys(JSON.parse(await readFile(path.join(dir, VOCAB_FILE), 'utf8'))).length
+    if (scores.byteLength !== vocabSize * 4) {
+      throw new Error(`the tokenizer has ${scores.byteLength / 4} tokens, the installed vocabulary ${vocabSize}`)
+    }
+    const out = path.join(dir, SCORES_FILE)
+    await writeFile(`${out}.part`, scores)
+    await rename(`${out}.part`, out)
+    log.info('scores.bin added to the local embedding model')
+  } catch (err) {
+    throw new Error(
+      `The local embedding model needs a one-time update (2 MB from huggingface.co) and it failed: ${(err as Error).message}`
+    )
+  } finally {
+    clearTimeout(timer)
+    await rm(tmp, { force: true }).catch(() => undefined)
+    await rm(path.join(dir, `${SCORES_FILE}.part`), { force: true }).catch(() => undefined)
+  }
+}
+
 export async function getLocalModel(): Promise<StaticModel> {
   const dir = getModelDir()
   if (!modelPromise || modelDirLoaded !== dir) {
     if (!(await isModelDir(dir))) {
       throw new Error('Local embedding model is not installed. Download it in Settings → Knowledge Base.')
     }
-    modelDirLoaded = dir
-    const started = Date.now()
-    modelPromise = StaticModel.load(dir).then((m) => {
-      log.info(`local embedding model loaded in ${Date.now() - started}ms: dim=${m.dim}, vocab=${m.vocabSize}`)
-      return m
-    })
-    modelPromise.catch(() => {
-      modelPromise = null
-      modelDirLoaded = ''
-    })
+    await ensureScores(dir)
+    // another caller may have loaded it while the upgrade above ran
+    if (!modelPromise || modelDirLoaded !== dir) {
+      modelDirLoaded = dir
+      const started = Date.now()
+      const loading = StaticModel.load(dir).then((m) => {
+        log.info(`local embedding model loaded in ${Date.now() - started}ms: dim=${m.dim}, vocab=${m.vocabSize}`)
+        return m
+      })
+      modelPromise = loading
+      loading.catch(() => {
+        if (modelPromise === loading) {
+          modelPromise = null
+          modelDirLoaded = ''
+        }
+      })
+    }
   }
   touch()
   return modelPromise
@@ -286,6 +349,7 @@ export function cancelDownload() {
 export async function validateModelDir(dir: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!(await isModelDir(dir))) return { ok: false, error: `${VOCAB_FILE} and ${EMBEDDINGS_FILE} not found in ${dir}` }
   try {
+    await ensureScores(dir)
     const model = await StaticModel.load(dir)
     if (!model.encode('проверка модели').some((x) => x !== 0))
       return { ok: false, error: 'model produced an empty embedding' }

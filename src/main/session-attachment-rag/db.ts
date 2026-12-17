@@ -119,7 +119,7 @@ function mapRowToSessionAttachmentRecord(row: Record<string, unknown>): SessionA
  * non-backward-compatible schema changes and add a corresponding migration step in
  * `runSchemaMigrations`.
  */
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 async function getSchemaVersion(client: Client): Promise<number> {
   const rs = await client.execute('PRAGMA user_version')
@@ -153,6 +153,18 @@ async function runSchemaMigrations(client: Client) {
         }
         throw error
       })
+    }
+  }
+  if (currentVersion < 3) {
+    // The built-in embedding model gives other vectors now (exact tokenizer): the old indexes would mix with the
+    // new query vectors. A ready attachment goes back to the queue; the worker drops its old index before it starts.
+    const reset = await client.execute({
+      sql: `UPDATE session_attachment SET status = 'pending', error = NULL, indexing_stage = NULL, total_chunks = 0,
+            embedded_chunks = 0, processing_started_at = NULL, completed_at = NULL WHERE status = ?`,
+      args: ['ready'],
+    })
+    if (reset.rowsAffected > 0) {
+      log.info(`${SESSION_ATTACHMENT_RAG_LOG_PREFIX} [DB] ${reset.rowsAffected} attachments queued for re-indexing`)
     }
   }
   await setSchemaVersion(client, SCHEMA_VERSION)

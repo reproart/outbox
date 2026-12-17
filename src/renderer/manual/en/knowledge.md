@@ -11,6 +11,8 @@ An index needs an **embedding model**. You can use one from a provider (Settings
 
 No key, no internet afterwards. The same model indexes large chat attachments.
 
+The model reads a text the way its authors' library does (same word splitting, only the first 512 tokens of a piece), so the search finds what it should. After an update that changes this, Rebox **re-indexes everything the model made** by itself (knowledge-base files and large attachments; a file stays searchable on its old vectors until the new ones are ready). An install from before the update fetches one small extra file (2 MB) the first time it is used.
+
 ## Create a knowledge base
 
 **Settings → Knowledge Base → Create Knowledge Base**:

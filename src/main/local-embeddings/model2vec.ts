@@ -31,6 +31,8 @@ export const EMBEDDINGS_FILE = 'embeddings.bin'
  * file existed) the model keeps the greedy longest-match walk and its old vectors.
  */
 export const SCORES_FILE = 'scores.bin'
+/** The reference model reads only the first 512 tokens of a text (`max_length` in its config) */
+export const MAX_TOKENS = 512
 const UNK_TOKEN = '<unk>'
 /** HF Unigram: tokens missing from the vocabulary get this much below the lowest score */
 const UNK_PENALTY = 10
@@ -274,14 +276,20 @@ export class StaticModel {
     const normalized = normalizeForModel(text)
     if (!normalized) return []
     const ids: number[] = []
+    // the reference keeps the first MAX_TOKENS tokens, unknown ones included, and drops the unknown ones after
+    let seen = 0
     for (const word of `▁${normalized.replace(/ /g, '▁')}`.split(/(?=▁)/u)) {
+      if (seen >= MAX_TOKENS) break
       let wordIds = this.unigramWordCache.get(word)
       if (!wordIds) {
         wordIds = this.viterbi(word)
         if (this.unigramWordCache.size >= WORD_CACHE_LIMIT) this.unigramWordCache.clear()
         this.unigramWordCache.set(word, wordIds)
       }
-      for (const id of wordIds) if (id !== this.unkId) ids.push(id)
+      for (const id of wordIds) {
+        if (seen++ >= MAX_TOKENS) break
+        if (id !== this.unkId) ids.push(id)
+      }
     }
     return ids
   }
