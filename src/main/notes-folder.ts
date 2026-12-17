@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
+import { lstat, mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import {
   type FolderNote,
@@ -67,6 +67,21 @@ export class NotesFolder {
     }
     if (real !== root && !real.startsWith(root + path.sep)) throw new Error('Not a note')
     return real
+  }
+
+  /** The note files (path and id), within the limits of the list */
+  scanFiles() {
+    return this.scan()
+  }
+
+  /** The list entry of one note by its id (cached by time and size); null when it is gone */
+  async entryById(id: string): Promise<FolderNote | null> {
+    const abs = await this.resolve(id).catch(() => null)
+    if (!abs) return null
+    const entry = await this.entryOf({ abs, id })
+    if (!entry) return null
+    const { lower: _lower, ...note } = entry
+    return note
   }
 
   private async scan(): Promise<{ files: { abs: string; id: string }[]; truncated: boolean }> {
@@ -211,6 +226,32 @@ export class NotesFolder {
     throw new Error('Could not find a free name for the note')
   }
 
+  /**
+   * Renames a note: `name` is its new title (the extension stays). Refuses a name that is taken, never overwrites.
+   * Returns the new id.
+   */
+  async rename(id: unknown, name: unknown): Promise<string> {
+    if (typeof name !== 'string') throw new Error('No name')
+    const abs = await this.resolve(id)
+    const clean = safeTitle(name, 120)
+    if (!clean) throw new Error('The name is empty')
+    const ext = path.extname(abs)
+    // a name typed with the extension of a note file keeps it once, not twice
+    const base = clean.toLowerCase().endsWith(ext.toLowerCase()) ? clean.slice(0, clean.length - ext.length) : clean
+    if (!base.trim() || base.startsWith('.')) throw new Error('The name is not allowed')
+    const target = path.join(path.dirname(abs), `${base}${ext}`)
+    if (target === abs) return String(id)
+    const taken = await lstat(target).then(
+      (st) => st,
+      () => null
+    )
+    // the same file under another spelling (a change of case on a case-insensitive disk) is not "taken"
+    if (taken && !(await sameFile(abs, target))) throw new Error('A note with this name already exists')
+    await rename(abs, target)
+    const root = await this.realRoot()
+    return path.relative(root, target).split(path.sep).join('/')
+  }
+
   /** Moves a note to the trash (never deletes it for good); `trash` is Electron's shell.trashItem */
   async remove(id: unknown, trash: (abs: string) => Promise<void>): Promise<void> {
     await trash(await this.resolve(id))
@@ -249,6 +290,25 @@ async function writeAtomic(abs: string, text: string): Promise<void> {
   }
 }
 
+async function sameFile(a: string, b: string): Promise<boolean> {
+  try {
+    const [x, y] = await Promise.all([stat(a), stat(b)])
+    return x.ino === y.ino && x.dev === y.dev
+  } catch {
+    return false
+  }
+}
+
+/** Text safe as a file name on every system: no separators or reserved marks, no dots in front, cut at `max` */
+export function safeTitle(text: string, max: number): string {
+  return text
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s]+/, '')
+    .slice(0, max)
+    .trim()
+}
+
 /** A file name for a note: its first line without Markdown marks and #tags, safe on every system */
 export function fileNameFor(text: string, now = new Date()): string {
   const line = text.split('\n').find((l) => l.replace(/[#\s]/g, '') !== '') ?? ''
@@ -256,13 +316,8 @@ export function fileNameFor(text: string, now = new Date()): string {
     .replace(/^\s*(#{1,6}\s+|[-*+>]\s+|\d+[.)]\s+)/, '')
     .replace(/(^|\s)#[\p{L}\p{N}_][\p{L}\p{N}_\-/]*/gu, ' ')
     .replace(/[*_`~[\]()]/g, '')
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^\.+/, '')
-    .slice(0, 60)
-    .trim()
-  if (title) return title
+  const safe = safeTitle(title, 60)
+  if (safe) return safe
   const p = (n: number) => String(n).padStart(2, '0')
   return `Note ${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}.${p(now.getMinutes())}`
 }

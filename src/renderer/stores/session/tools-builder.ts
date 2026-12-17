@@ -17,7 +17,7 @@ import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
-import { getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
+import { type FolderNotesAccess, getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
 import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@/packages/model-calls/toolsets/skills'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
@@ -54,6 +54,8 @@ export interface BuildToolsOptions {
   skills?: Skill[]
   /** Lets the model search the user's notes: how to read them (see toolsets/notes.ts); unset: no such tools */
   notes?: () => Promise<Note[]> | Note[]
+  /** ...and the files of the notes folder, when one is chosen (only with `notes`) */
+  folderNotes?: FolderNotesAccess
   /** The copilot the skills are from, named when the user is asked whether a script may run */
   skillsSource?: string
   /** The Core server's artifacts of this chat; unset: no such tools (Core is off, or nobody could see the result) */
@@ -119,6 +121,7 @@ export async function buildToolsForSession(
     skills,
     skillsSource,
     notes,
+    folderNotes,
     artifacts,
     appHelp,
     docMaps,
@@ -189,7 +192,7 @@ export async function buildToolsForSession(
       ? { system: (run: Parameters<SystemScriptRunner>[0]) => platform.runSystemScript?.(run) ?? Promise.resolve({}) }
       : {}),
   }
-  const notesToolSet = toolsOk && notes ? getNotesToolSet(notes) : null
+  const notesToolSet = toolsOk && notes ? getNotesToolSet(notes, folderNotes) : null
   const skillsToolSet = toolsOk && skills?.length ? getSkillsToolSet(skills, scriptRunners, skillsSource) : null
 
   const expertToolSet = getExpertToolSet(model)

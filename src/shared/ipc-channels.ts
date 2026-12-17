@@ -157,6 +157,8 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'notes-folder:remove',
   'notes-folder:open',
   'notes-folder:reveal',
+  'notes-folder:search',
+  'notes-folder:rename',
   'web-fetch',
   'web-fetch:cancel',
   'window:close',

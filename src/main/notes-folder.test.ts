@@ -140,6 +140,35 @@ describe('create', () => {
   })
 })
 
+describe('rename', () => {
+  it('changes the title, keeps the folder and the extension, and returns the new id', async () => {
+    await put('Work/plan.md', 'x')
+    await put('#ai.txt', 'y')
+    expect(await folder.rename('Work/plan.md', 'Roadmap 2027')).toBe('Work/Roadmap 2027.md')
+    expect(await folder.rename('#ai.txt', 'ideas.txt')).toBe('ideas.txt')
+    expect((await readdir(dir)).sort()).toEqual(['Work', 'ideas.txt'])
+    expect(await folder.rename('ideas.txt', 'ideas')).toBe('ideas.txt')
+  })
+
+  it('never overwrites, and refuses names that leave the folder or hide the file', async () => {
+    await put('a.md', 'a')
+    await put('b.md', 'b')
+    await expect(folder.rename('a.md', 'b')).rejects.toThrow(/already exists/)
+    expect(await readFile(path.join(dir, 'b.md'), 'utf8')).toBe('b')
+    expect(await folder.rename('a.md', '../../escape')).toBe('escape.md')
+    await expect(folder.rename('escape.md', '   ')).rejects.toThrow()
+    expect(await folder.rename('escape.md', '.hidden')).toBe('hidden.md')
+    await expect(folder.rename('../x.md', 'y')).rejects.toThrow()
+    expect((await readdir(dir)).sort()).toEqual(['b.md', 'hidden.md'])
+  })
+
+  it('allows a change of case of the same file', async () => {
+    await put('note.md', 'a')
+    expect(await folder.rename('note.md', 'Note')).toBe('Note.md')
+    expect(await readdir(dir)).toEqual(['Note.md'])
+  })
+})
+
 describe('remove', () => {
   it('hands the file to the trash function and nothing else', async () => {
     await put('a.md', 'a')

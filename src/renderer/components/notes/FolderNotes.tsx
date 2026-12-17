@@ -1,7 +1,8 @@
-import { Stack, Text } from '@mantine/core'
+import { ActionIcon, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { appendTags } from '@shared/note-ai'
-import type { FolderNote, FolderNoteList } from '@shared/notes-folder'
-import { IconExternalLink, IconFolderSearch } from '@tabler/icons-react'
+import type { FolderNote, FolderNoteFound, FolderNoteList } from '@shared/notes-folder'
+import { IconExternalLink, IconFolderSearch, IconPencil, IconSparkles } from '@tabler/icons-react'
+import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
@@ -43,6 +44,12 @@ export function FolderNotes() {
   /** the note the editor is open on: 'new', or a note read in full (with the time it had when it was read) */
   const [editing, setEditing] = useState<'new' | { id: string; text: string; mtimeMs: number } | null>(null)
   const requestRef = useRef(0)
+  /** the search compares the meaning too (the embedding model), not only the words */
+  const [byMeaning, setByMeaning] = useState(false)
+  const [found, setFound] = useState<Map<string, FolderNoteFound>>(new Map())
+  const [searchMode, setSearchMode] = useState<'meaning' | 'words' | null>(null)
+  /** the note whose name is being changed, and the name typed so far */
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), 200)
@@ -52,16 +59,29 @@ export function FolderNotes() {
   const refresh = useCallback(async () => {
     const mine = ++requestRef.current
     try {
-      const list = await notesFolder.list(debounced, tagFilter)
+      const meaning = byMeaning && debounced.trim() !== ''
+      // by meaning: the notes come ordered by how well their parts match; the tag list is that of the whole folder
+      const [list, search] = await Promise.all([
+        notesFolder.list(meaning ? '' : debounced, meaning ? [] : tagFilter),
+        meaning ? notesFolder.search(debounced, tagFilter, 50) : Promise.resolve(null),
+      ])
       if (mine !== requestRef.current) return
-      setData(list)
+      if (search) {
+        setData({ ...list, notes: search.results.map((r) => r.note), total: search.results.length })
+        setFound(new Map(search.results.map((r) => [r.note.id, r])))
+        setSearchMode(search.mode)
+      } else {
+        setData(list)
+        setFound(new Map())
+        setSearchMode(null)
+      }
       setError(null)
     } catch (e) {
       if (mine === requestRef.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
       if (mine === requestRef.current) setLoaded(true)
     }
-  }, [debounced, tagFilter])
+  }, [debounced, tagFilter, byMeaning])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the folder is a reason to read the list again
   useEffect(() => {
@@ -145,8 +165,37 @@ export function FolderNotes() {
       searching={searching}
       setSearching={setSearching}
       tagList={tagList}
+      extra={
+        <Tooltip label={t('Search by meaning')} withArrow>
+          <ActionIcon
+            variant={byMeaning ? 'light' : 'subtle'}
+            size={26}
+            color={byMeaning ? undefined : 'chatbox-tertiary'}
+            aria-label={t('Search by meaning') ?? 'Search by meaning'}
+            aria-pressed={byMeaning}
+            onClick={() => {
+              setByMeaning(!byMeaning)
+              if (!byMeaning) setSearching(true)
+            }}
+          >
+            <ScalableIcon icon={IconSparkles} size={18} strokeWidth={1.5} />
+          </ActionIcon>
+        </Tooltip>
+      }
     />
   )
+
+  const rename = async () => {
+    if (!renaming) return
+    const { id, value } = renaming
+    try {
+      await notesFolder.rename(id, value)
+      setRenaming(null)
+      void refresh()
+    } catch (e) {
+      report(e)
+    }
+  }
 
   if (editing) {
     return (
@@ -195,12 +244,42 @@ export function FolderNotes() {
                 createdAt: note.mtimeMs,
               }}
               header={
-                <Text size="xs" c="chatbox-tertiary" truncate title={note.id}>
-                  {note.folder ? `${note.folder} / ` : ''}
-                  <b>{note.name}</b>
-                  {' · '}
-                  {new Date(note.mtimeMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-                </Text>
+                renaming?.id === note.id ? (
+                  <TextInput
+                    size="xs"
+                    autoFocus
+                    flex={1}
+                    value={renaming.value}
+                    aria-label={t('Name of the note') ?? 'Name of the note'}
+                    onChange={(e) => setRenaming({ id: note.id, value: e.currentTarget.value })}
+                    onBlur={() => setRenaming(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void rename()
+                      if (e.key === 'Escape') setRenaming(null)
+                    }}
+                  />
+                ) : (
+                  <div className="min-w-0 flex-1">
+                    <Text size="xs" c="chatbox-tertiary" truncate title={note.id}>
+                      {note.folder ? `${note.folder} / ` : ''}
+                      <b>{note.name}</b>
+                      {' · '}
+                      {new Date(note.mtimeMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                      {found.get(note.id) &&
+                        ` · ${
+                          found.get(note.id)?.matchedBy === 'meaning'
+                            ? `${t('by meaning')} ${Math.round((found.get(note.id)?.relevance ?? 0) * 100)}%`
+                            : t('by words')
+                        }`}
+                    </Text>
+                    {found.get(note.id) && (
+                      <Text size="xs" c="chatbox-tertiary" lineClamp={2} mt={2} data-testid="found-snippet">
+                        {found.get(note.id)?.section ? `${found.get(note.id)?.section}: ` : ''}
+                        {found.get(note.id)?.snippet}
+                      </Text>
+                    )}
+                  </div>
+                )
               }
               tags={note.tags}
               sourceExists={false}
@@ -240,6 +319,11 @@ export function FolderNotes() {
               extraActions={
                 <>
                   <NoteAction
+                    icon={IconPencil}
+                    label={t('Rename')}
+                    onClick={() => setRenaming({ id: note.id, value: note.name })}
+                  />
+                  <NoteAction
                     icon={IconExternalLink}
                     label={t('Open in the notes app')}
                     onClick={() => void notesFolder.open(note.id).catch(report)}
@@ -253,6 +337,13 @@ export function FolderNotes() {
               }
             />
           ))
+        )}
+        {searchMode === 'words' && (
+          <Text c="chatbox-tertiary" size="xs" ta="center" py="sm">
+            {t(
+              'The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.'
+            )}
+          </Text>
         )}
         {data.total > data.notes.length && (
           <Text c="chatbox-tertiary" size="xs" ta="center" py="sm">

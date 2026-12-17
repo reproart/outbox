@@ -1619,5 +1619,11 @@
   "Change folder": "Сменить папку",
   "Choose a folder": "Выбрать папку",
   "Stop using it": "Не использовать",
-  "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.": "Папка с файлами .md и .txt (например, библиотека iA Writer) становится вторым списком на странице «Заметки», рядом с заметками, которые хранятся в Rebox. Rebox только читает, правит и создаёт там файлы заметок; удаление отправляет заметку в корзину. Файлы остаются вашими."
+  "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.": "Папка с файлами .md и .txt (например, библиотека iA Writer) становится вторым списком на странице «Заметки», рядом с заметками, которые хранятся в Rebox. Rebox только читает, правит и создаёт там файлы заметок; удаление отправляет заметку в корзину. Файлы остаются вашими.",
+  "Search by meaning": "Поиск по смыслу",
+  "by meaning": "по смыслу",
+  "by words": "по словам",
+  "Rename": "Переименовать",
+  "Name of the note": "Название заметки",
+  "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.": "Модель эмбеддингов не установлена, поэтому сравнивались только слова. Установите её в Настройки → База знаний."
 }

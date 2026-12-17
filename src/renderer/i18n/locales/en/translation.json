@@ -1619,5 +1619,11 @@
   "Change folder": "Change folder",
   "Choose a folder": "Choose a folder",
   "Stop using it": "Stop using it",
-  "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.": "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours."
+  "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.": "A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.",
+  "Search by meaning": "Search by meaning",
+  "by meaning": "by meaning",
+  "by words": "by words",
+  "Rename": "Rename",
+  "Name of the note": "Name of the note",
+  "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.": "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base."
 }

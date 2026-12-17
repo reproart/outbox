@@ -1,7 +1,7 @@
 import { cleanNotes } from '@shared/notes'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { hasDataTools } from '../tool-kinds'
-import { getNotesToolSet } from './notes'
+import { type FolderNotesAccess, getNotesToolSet } from './notes'
 
 const notes = cleanNotes([
   {
@@ -52,5 +52,126 @@ describe('the notes the model may search', () => {
 
   it("count as the user's own memory, not as outside data", () => {
     expect(hasDataTools(['search_notes', 'read_note'])).toBe(false)
+  })
+})
+
+describe('the notes folder', () => {
+  const calls: string[] = []
+  const folder = (over: Partial<FolderNotesAccess> = {}): FolderNotesAccess => ({
+    canWrite: true,
+    folderName: 'iA Writer',
+    search: async (query, tag) => {
+      calls.push(`search:${query}:${tag ?? ''}`)
+      return {
+        mode: 'meaning',
+        results: [
+          {
+            note: {
+              id: 'Work/plan.md',
+              name: 'plan',
+              folder: 'Work',
+              mtimeMs: Date.UTC(2026, 11, 12),
+              size: 5,
+              preview: 'x',
+              more: false,
+              tags: ['работа'],
+            },
+            section: 'Бюджет',
+            snippet: 'планы на деньги',
+            relevance: 0.5,
+            matchedBy: 'meaning',
+          },
+        ],
+      }
+    },
+    read: async (path) => ({ text: `text of ${path}`, mtimeMs: 100 }),
+    create: async (text) => {
+      calls.push(`create:${text}`)
+      return 'New.md'
+    },
+    write: async (path, text, expected) => {
+      calls.push(`write:${path}:${text}:${expected}`)
+      return { ok: true, mtimeMs: 200 }
+    },
+    confirm: async (change) => {
+      calls.push(`confirm:${change.action}:${change.file}`)
+      return true
+    },
+    ...over,
+  })
+  beforeEach(() => {
+    calls.length = 0
+  })
+
+  it('adds the folder to the instructions, and the two writing tools only with it and only where someone watches', () => {
+    expect(Object.keys(getNotesToolSet(() => notes).tools).sort()).toEqual(['read_note', 'search_notes'])
+    const set = getNotesToolSet(() => notes, folder())
+    expect(Object.keys(set.tools).sort()).toEqual(['create_note', 'edit_note', 'read_note', 'search_notes'])
+    expect(set.description).toContain('iA Writer')
+    expect(set.description).toContain('the user is asked each time')
+    const readOnly = getNotesToolSet(() => notes, folder({ canWrite: false }))
+    expect(Object.keys(readOnly.tools).sort()).toEqual(['read_note', 'search_notes'])
+    expect(readOnly.description).not.toContain('create_note')
+  })
+
+  it('searches the saved notes and the folder together; a file note has the file: id', async () => {
+    const set = getNotesToolSet(() => notes, folder())
+    const found = await run(set.tools.search_notes, { query: 'деньги' })
+    expect(found.results.map((r: { id: string }) => r.id)).toEqual(expect.arrayContaining(['file:Work/plan.md']))
+    expect(found.results.find((r: { id: string }) => r.id === 'file:Work/plan.md')).toMatchObject({
+      source: 'folder',
+      section: 'Бюджет',
+      snippet: 'планы на деньги',
+      date: '2026-12-12',
+    })
+    const only = await run(set.tools.search_notes, { query: 'деньги', where: 'folder' })
+    expect(only.results).toHaveLength(1)
+    calls.length = 0
+    const rebox = await run(set.tools.search_notes, { query: 'борща', where: 'rebox' })
+    expect(rebox.results.map((r: { id: string }) => r.id)).toEqual(['b'])
+    expect(calls).toEqual([])
+  })
+
+  it('says why when the folder cannot be searched, and still returns the saved notes', async () => {
+    const set = getNotesToolSet(
+      () => notes,
+      folder({
+        search: async () => {
+          throw new Error('No notes folder is chosen')
+        },
+      })
+    )
+    const found = await run(set.tools.search_notes, { query: 'аренды ставка' })
+    expect(found.results[0].id).toBe('a')
+    expect(found.note).toMatch(/could not be searched: No notes folder/)
+  })
+
+  it('reads a file note whole by its file: id', async () => {
+    const set = getNotesToolSet(() => notes, folder())
+    expect(await run(set.tools.read_note, { id: 'file:Work/plan.md' })).toBe(
+      'Note file Work/plan.md:\n\ntext of Work/plan.md'
+    )
+  })
+
+  it('writes only after the user agrees, and never after a no', async () => {
+    const set = getNotesToolSet(() => notes, folder())
+    expect(await run(set.tools.create_note, { text: '# Идея' })).toEqual({ id: 'file:New.md' })
+    expect(calls).toEqual(['confirm:create:(new file)', 'create:# Идея'])
+    calls.length = 0
+    const no = getNotesToolSet(() => notes, folder({ confirm: async () => false }))
+    expect((await run(no.tools.create_note, { text: 'x' })).error).toMatch(/did not allow/)
+    expect((await run(no.tools.edit_note, { id: 'file:a.md', text: 'x' })).error).toMatch(/did not allow/)
+  })
+
+  it('edits a file with the time it was read, and refuses what is not a file note or changed meanwhile', async () => {
+    const set = getNotesToolSet(() => notes, folder())
+    expect(await run(set.tools.edit_note, { id: 'file:a.md', text: 'new' })).toEqual({ id: 'file:a.md', saved: true })
+    expect(calls).toEqual(['confirm:edit:a.md', 'write:a.md:new:100'])
+    expect((await run(set.tools.edit_note, { id: 'a', text: 'x' })).error).toMatch(/Only the files/)
+    const changed = getNotesToolSet(
+      () => notes,
+      folder({ write: async () => ({ ok: false, conflict: true, mtimeMs: 5 }) })
+    )
+    expect((await run(changed.tools.edit_note, { id: 'file:a.md', text: 'x' })).error).toMatch(/changed meanwhile/)
   })
 })

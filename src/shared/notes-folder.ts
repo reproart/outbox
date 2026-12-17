@@ -40,3 +40,20 @@ export interface FolderNoteList {
 export type FolderNoteWrite = { ok: true; mtimeMs: number } | { ok: false; conflict: true; mtimeMs: number }
 
 export type NotesFolderStatus = { configured: false } | { configured: true; folder: string; exists: boolean }
+
+/** One note found by meaning and words (see main/notes-semantic.ts) */
+export interface FolderNoteFound {
+  note: FolderNote
+  /** the heading path of the part that matched */
+  section: string
+  /** the start of that part */
+  snippet: string
+  relevance: number | null
+  matchedBy: 'meaning' | 'words'
+}
+
+export interface FolderNoteSearch {
+  results: FolderNoteFound[]
+  /** 'words' when the embedding model is not installed: only words were compared */
+  mode: 'meaning' | 'words'
+}

@@ -19,6 +19,7 @@ import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { mergeSkills } from '@shared/skills'
 import { getNotes } from '@/hooks/useNotes'
+import { folderNotesAccess } from '@/packages/notes-folder'
 import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
 import { docMapAccessFor } from '@/packages/core/doc-map-access'
 import { tasksAccess } from '@/packages/core/tasks-access'
@@ -262,6 +263,13 @@ export async function orchestrateGeneration(
       skills: mergeSkills(session.skills, copilotCall?.skills),
       // the user's notes, when they allowed the model to search them
       notes: globalSettings.notesForModel === true ? getNotes : undefined,
+      // ...and the files of the notes folder, when one is chosen; it may change them only for a message someone watches
+      folderNotes:
+        globalSettings.notesForModel === true
+          ? folderNotesAccess(
+              !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled && !answeredUserMessage?.api
+            )
+          : undefined,
       // Core: artifacts, shown in a panel (nobody sees one in Telegram)
       artifacts:
         coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) && !answeredUserMessage?.telegram

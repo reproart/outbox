@@ -1,5 +1,7 @@
 import type { NoteSource } from '@shared/notes'
-import type { FolderNoteList, FolderNoteWrite, NotesFolderStatus } from '@shared/notes-folder'
+import type { FolderNoteList, FolderNoteSearch, FolderNoteWrite, NotesFolderStatus } from '@shared/notes-folder'
+import type { FolderNotesAccess } from '@/packages/model-calls/toolsets/notes'
+import { requestToolApproval } from '@/packages/mcp/approval'
 import platform from '@/platform'
 import { settingsStore } from '@/stores/settingsStore'
 import { uiStore } from '@/stores/uiStore'
@@ -12,6 +14,9 @@ export const notesFolder = {
   choose: () => call<{ canceled: true } | { canceled: false; path: string }>('notes-folder:choose'),
   status: () => call<NotesFolderStatus>('notes-folder:status'),
   list: (query: string, tags: string[]) => call<FolderNoteList>('notes-folder:list', query, tags),
+  search: (query: string, tags: string[], limit = 8) =>
+    call<FolderNoteSearch>('notes-folder:search', query, tags, limit),
+  rename: (id: string, name: string) => call<string>('notes-folder:rename', id, name),
   read: (id: string) => call<{ text: string; mtimeMs: number }>('notes-folder:read', id),
   write: (id: string, text: string, expectedMtimeMs?: number) =>
     call<FolderNoteWrite>('notes-folder:write', id, text, expectedMtimeMs),
@@ -40,4 +45,52 @@ export async function saveNoteToCurrentSource(text: string, source?: NoteSource)
     return true
   }
   return !!(await saveNote(text, source))
+}
+
+/**
+ * The notes folder as the model sees it (see toolsets/notes.ts), or undefined when none is chosen (or this is not the
+ * desktop app). Changes are asked about each time: the dialog shows the file and the whole text.
+ */
+export function folderNotesAccess(canWrite = true): FolderNotesAccess | undefined {
+  const folder = platform.type === 'desktop' ? settingsStore.getState().notesFolder?.trim() : ''
+  if (!folder) return undefined
+  return {
+    canWrite,
+    folderName:
+      folder
+        .replace(/[\\/]+$/, '')
+        .split(/[\\/]/)
+        .pop() || folder,
+    search: async (query, tag, limit) => {
+      if (!query.trim()) {
+        // no words: the newest notes (of the tag)
+        const list = await notesFolder.list('', tag ? [tag] : [])
+        return {
+          mode: 'words',
+          results: list.notes.slice(0, limit).map((note) => ({
+            note,
+            section: '',
+            snippet: note.preview.replace(/\s+/g, ' '),
+            relevance: null,
+            matchedBy: 'words' as const,
+          })),
+        }
+      }
+      return notesFolder.search(query, tag ? [tag] : [], limit)
+    },
+    read: (path) => notesFolder.read(path),
+    create: (text) => notesFolder.create(text.replace(/\r\n?/g, '\n').trim()),
+    write: (path, text, expected) => notesFolder.write(path, text, expected),
+    confirm: async (change, signal) =>
+      (await requestToolApproval({
+        serverId: 'notes-folder',
+        serverName: 'Notes folder',
+        toolName: change.action === 'create' ? 'create_note' : 'edit_note',
+        toolTitle: change.action === 'create' ? 'Write a new note file' : 'Replace the text of a note file',
+        args: { file: change.file, text: change.text },
+        readOnly: false,
+        noAlways: true,
+        abortSignal: signal,
+      })) === 'allow',
+  }
 }

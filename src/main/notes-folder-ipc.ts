@@ -1,8 +1,11 @@
 import { execFile } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { dialog, ipcMain, shell } from 'electron'
-import type { NotesFolderStatus } from '../shared/notes-folder'
+import type { FolderNoteSearch, NotesFolderStatus } from '../shared/notes-folder'
+import { extractTags } from '../shared/tags'
+import { getLocalModel, isLocalEmbeddingInstalled } from './local-embeddings'
 import { NotesFolder } from './notes-folder'
+import { type Encoder, NotesSearchIndex } from './notes-semantic'
 import { getSettings } from './store-node'
 
 /** The folder chosen in the settings, or null (read on every call: the setting may change any time) */
@@ -15,6 +18,45 @@ const need = (): NotesFolder => {
   const folder = current()
   if (!folder) throw new Error('No notes folder is chosen')
   return folder
+}
+
+/** The embedding model, or null when it is not installed (the search then compares words only) */
+async function encoder(): Promise<Encoder | null> {
+  if (!(await isLocalEmbeddingInstalled())) return null
+  try {
+    const model = await getLocalModel()
+    return (text) => model.encode(text)
+  } catch {
+    return null
+  }
+}
+
+let index: { root: string; value: NotesSearchIndex } | null = null
+function searchIndex(folder: NotesFolder): NotesSearchIndex {
+  if (!index || index.root !== folder.root)
+    index = { root: folder.root, value: new NotesSearchIndex(folder, encoder, extractTags) }
+  return index.value
+}
+
+async function searchNotes(query: string, tags: string[], limit: number): Promise<FolderNoteSearch> {
+  const folder = need()
+  const { hits, mode } = await searchIndex(folder).search(query, { tags, limit: Math.min(Math.max(limit, 1), 50) })
+  const results: FolderNoteSearch['results'] = []
+  const seen = new Set<string>()
+  for (const hit of hits) {
+    if (seen.has(hit.id)) continue
+    seen.add(hit.id)
+    const note = await folder.entryById(hit.id)
+    if (!note) continue
+    results.push({
+      note,
+      section: hit.section,
+      snippet: hit.text.replace(/\s+/g, ' ').slice(0, 600),
+      relevance: hit.relevance,
+      matchedBy: hit.matchedBy,
+    })
+  }
+  return { results, mode }
 }
 
 /** iA Writer when it is there (macOS), the system's own program for the file otherwise */
@@ -54,6 +96,14 @@ export function registerNotesFolderHandlers() {
       Array.isArray(tags) ? tags.filter((t): t is string => typeof t === 'string') : []
     )
   )
+  ipcMain.handle('notes-folder:search', (_e, query: unknown, tags: unknown, limit: unknown) =>
+    searchNotes(
+      typeof query === 'string' ? query : '',
+      Array.isArray(tags) ? tags.filter((t): t is string => typeof t === 'string') : [],
+      typeof limit === 'number' ? limit : 8
+    )
+  )
+  ipcMain.handle('notes-folder:rename', (_e, id: unknown, name: unknown) => need().rename(id, name))
   ipcMain.handle('notes-folder:read', (_e, id: unknown) => need().read(id))
   ipcMain.handle('notes-folder:write', (_e, id: unknown, text: unknown, expected: unknown) => {
     if (typeof text !== 'string') throw new Error('No text')
