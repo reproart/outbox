@@ -1625,5 +1625,13 @@
   "by words": "by words",
   "Rename": "Rename",
   "Name of the note": "Name of the note",
-  "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.": "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base."
+  "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.": "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.",
+  "Please wait: the list of notes is being made…": "Please wait: the list of notes is being made…",
+  "Updating the list…": "Updating the list…",
+  "Searching by meaning… the first search reads all the notes.": "Searching by meaning… the first search reads all the notes.",
+  "Choose a note in the list.": "Choose a note in the list.",
+  "Reading the note…": "Reading the note…",
+  "Move this note to the trash?": "Move this note to the trash?",
+  "Copy text": "Copy text",
+  "Reveal": "Reveal"
 }

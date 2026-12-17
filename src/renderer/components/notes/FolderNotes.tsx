@@ -1,63 +1,68 @@
-import { ActionIcon, Stack, Text, TextInput, Tooltip } from '@mantine/core'
+import { ActionIcon, Flex, Loader, ScrollArea, Text, Tooltip } from '@mantine/core'
 import { appendTags } from '@shared/note-ai'
 import type { FolderNote, FolderNoteFound, FolderNoteList } from '@shared/notes-folder'
-import { IconExternalLink, IconFolderSearch, IconPencil, IconSparkles } from '@tabler/icons-react'
-import { ScalableIcon } from '@/components/common/ScalableIcon'
+import { IconFileText, IconRefresh, IconSparkles } from '@tabler/icons-react'
+import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from '@tanstack/react-router'
 import { formatSelectionQuote } from '@/components/chat/SelectionReply'
+import { ScalableIcon } from '@/components/common/ScalableIcon'
 import Page from '@/components/layout/Page'
-import { useNoteAi } from '@/packages/note-ai/useNoteAi'
+import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { copyToClipboard } from '@/packages/navigator'
 import { notesFolder } from '@/packages/notes-folder'
+import { useNoteAi } from '@/packages/note-ai/useNoteAi'
 import { useSettingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
-import { NoteCard, NoteAction } from './NoteCard'
+import { FolderNotePane } from './FolderNotePane'
 import { NoteEditor } from './NoteEditor'
 import { NotesControls, NotesTitle, useChosenTagList } from './NotesChrome'
 
 const EMPTY: FolderNoteList = { notes: [], total: 0, truncated: false, tags: [] }
 
 /**
- * The notes of the chosen folder (an iA Writer library, any folder of .md/.txt files): the list is made by the main
- * process, which reads the files; here only the first part of each note is held, and the rest is read when the note is
- * unfolded, copied, sent to a chat or edited. The same cards and editor as the app's own notes.
+ * The notes of the chosen folder (an iA Writer library, any folder of .md/.txt files): the files in a list on the
+ * left, one name to a line, and the note that was chosen, whole, on the right. The list is made by the main process,
+ * which reads the files (a big folder takes a while, which the page says); the page holds only the names and the
+ * start of each file, and reads a note when it is opened.
  */
 export function FolderNotes() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const ai = useNoteAi()
+  const isSmallScreen = useIsSmallScreen()
   const folder = useSettingsStore((s) => s.notesFolder) ?? ''
   const tagFilter = useUIStore((s) => s.tagFilter)
   const setQuote = useUIStore((s) => s.setQuote)
-  const widthFull = useUIStore((s) => s.widthFull)
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [debounced, setDebounced] = useState('')
   const [data, setData] = useState<FolderNoteList>(EMPTY)
   const [loaded, setLoaded] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  /** the whole text of the notes that were unfolded, by id */
-  const [full, setFull] = useState<Record<string, { mtimeMs: number; text: string }>>({})
-  /** the note the editor is open on: 'new', or a note read in full (with the time it had when it was read) */
-  const [editing, setEditing] = useState<'new' | { id: string; text: string; mtimeMs: number } | null>(null)
-  const requestRef = useRef(0)
   /** the search compares the meaning too (the embedding model), not only the words */
   const [byMeaning, setByMeaning] = useState(false)
   const [found, setFound] = useState<Map<string, FolderNoteFound>>(new Map())
   const [searchMode, setSearchMode] = useState<'meaning' | 'words' | null>(null)
-  /** the note whose name is being changed, and the name typed so far */
-  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null)
+  /** the note that is open on the right, and its whole text (null while it is read) */
+  const [selected, setSelected] = useState<FolderNote | null>(null)
+  const [text, setText] = useState<{ id: string; mtimeMs: number; text: string } | null>(null)
+  /** the note the editor is open on: 'new', or a note read in full (with the time it had when it was read) */
+  const [editing, setEditing] = useState<'new' | { id: string; text: string; mtimeMs: number } | null>(null)
+  const requestRef = useRef(0)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), 200)
     return () => clearTimeout(timer)
   }, [query])
 
+  const report = (e: unknown) => toastActions.add(e instanceof Error ? e.message : String(e), 4000)
+
   const refresh = useCallback(async () => {
     const mine = ++requestRef.current
+    setBusy(true)
     try {
       const meaning = byMeaning && debounced.trim() !== ''
       // by meaning: the notes come ordered by how well their parts match; the tag list is that of the whole folder
@@ -75,11 +80,20 @@ export function FolderNotes() {
         setFound(new Map())
         setSearchMode(null)
       }
+      // the open note follows its file: a change outside shows at once, a note that is gone closes
+      setSelected((cur) => {
+        if (!cur) return cur
+        const now = list.notes.find((n) => n.id === cur.id)
+        return now ?? (list.total === 0 ? null : cur)
+      })
       setError(null)
     } catch (e) {
       if (mine === requestRef.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
-      if (mine === requestRef.current) setLoaded(true)
+      if (mine === requestRef.current) {
+        setLoaded(true)
+        setBusy(false)
+      }
     }
   }, [debounced, tagFilter, byMeaning])
 
@@ -95,38 +109,42 @@ export function FolderNotes() {
     return () => window.removeEventListener('focus', onFocus)
   }, [refresh])
 
+  // the text of the open note, read when it is opened and again when the file changed
+  const openId = selected?.id
+  const openTime = selected?.mtimeMs
+  useEffect(() => {
+    if (!openId || openTime === undefined) return
+    let alive = true
+    notesFolder
+      .read(openId)
+      .then((r) => alive && setText({ id: openId, mtimeMs: r.mtimeMs, text: r.text }))
+      .catch((e) => alive && report(e))
+    return () => {
+      alive = false
+    }
+  }, [openId, openTime])
+
   const tagList = useChosenTagList(data.tags)
-
-  const readFull = useCallback(
-    async (note: FolderNote): Promise<string> => {
-      if (!note.more) return note.preview
-      // a note changed outside has another time: it is read again
-      const hit = full[note.id]
-      if (hit && hit.mtimeMs === note.mtimeMs) return hit.text
-      const { text, mtimeMs } = await notesFolder.read(note.id)
-      setFull((prev) => ({ ...prev, [note.id]: { mtimeMs, text } }))
-      return text
-    },
-    [full]
-  )
-
-  const report = (e: unknown) => toastActions.add(e instanceof Error ? e.message : String(e), 4000)
 
   const openEditor = async (note: FolderNote) => {
     try {
-      const { text, mtimeMs } = await notesFolder.read(note.id)
-      setEditing({ id: note.id, text, mtimeMs })
+      const { text: body, mtimeMs } = await notesFolder.read(note.id)
+      setEditing({ id: note.id, text: body, mtimeMs })
     } catch (e) {
       report(e)
     }
   }
 
-  const save = async (text: string) => {
+  const save = async (body: string) => {
     try {
       if (editing === 'new') {
-        if (text.trim()) await notesFolder.create(text.replace(/\r\n?/g, '\n').trim())
+        if (body.trim()) {
+          const id = await notesFolder.create(body.replace(/\r\n?/g, '\n').trim())
+          const entry = await notesFolder.list('', []).then((l) => l.notes.find((n) => n.id === id) ?? null)
+          if (entry) setSelected(entry)
+        }
       } else if (editing) {
-        let res = await notesFolder.write(editing.id, text, editing.mtimeMs)
+        let res = await notesFolder.write(editing.id, body, editing.mtimeMs)
         if (!res.ok) {
           // the file was saved elsewhere meanwhile: the user decides
           if (
@@ -136,21 +154,10 @@ export function FolderNotes() {
           ) {
             return
           }
-          res = await notesFolder.write(editing.id, text)
+          res = await notesFolder.write(editing.id, body)
         }
       }
       setEditing(null)
-      void refresh()
-    } catch (e) {
-      report(e)
-    }
-  }
-
-  const addTags = async (note: FolderNote, tags: string[]) => {
-    try {
-      const { text, mtimeMs } = await notesFolder.read(note.id)
-      const res = await notesFolder.write(note.id, appendTags(text, tags), mtimeMs)
-      if (!res.ok) toastActions.add(t('This note was changed outside Rebox; try again.'), 4000)
       void refresh()
     } catch (e) {
       report(e)
@@ -165,37 +172,39 @@ export function FolderNotes() {
       searching={searching}
       setSearching={setSearching}
       tagList={tagList}
+      hideWidth
       extra={
-        <Tooltip label={t('Search by meaning')} withArrow>
-          <ActionIcon
-            variant={byMeaning ? 'light' : 'subtle'}
-            size={26}
-            color={byMeaning ? undefined : 'chatbox-tertiary'}
-            aria-label={t('Search by meaning') ?? 'Search by meaning'}
-            aria-pressed={byMeaning}
-            onClick={() => {
-              setByMeaning(!byMeaning)
-              if (!byMeaning) setSearching(true)
-            }}
-          >
-            <ScalableIcon icon={IconSparkles} size={18} strokeWidth={1.5} />
-          </ActionIcon>
-        </Tooltip>
+        <>
+          <Tooltip label={t('Search by meaning')} withArrow>
+            <ActionIcon
+              variant={byMeaning ? 'light' : 'subtle'}
+              size={26}
+              color={byMeaning ? undefined : 'chatbox-tertiary'}
+              aria-label={t('Search by meaning') ?? 'Search by meaning'}
+              aria-pressed={byMeaning}
+              onClick={() => {
+                setByMeaning(!byMeaning)
+                if (!byMeaning) setSearching(true)
+              }}
+            >
+              <ScalableIcon icon={IconSparkles} size={18} strokeWidth={1.5} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label={t('Refresh')} withArrow>
+            <ActionIcon
+              variant="subtle"
+              size={26}
+              color="chatbox-tertiary"
+              aria-label={t('Refresh') ?? 'Refresh'}
+              onClick={() => void refresh()}
+            >
+              <ScalableIcon icon={IconRefresh} size={18} strokeWidth={1.5} />
+            </ActionIcon>
+          </Tooltip>
+        </>
       }
     />
   )
-
-  const rename = async () => {
-    if (!renaming) return
-    const { id, value } = renaming
-    try {
-      await notesFolder.rename(id, value)
-      setRenaming(null)
-      void refresh()
-    } catch (e) {
-      report(e)
-    }
-  }
 
   if (editing) {
     return (
@@ -214,151 +223,178 @@ export function FolderNotes() {
               {editing === 'new' ? t('New note') : editing.id}
             </Text>
           }
-          onSave={(text) => void save(text)}
+          onSave={(body) => void save(body)}
           onCancel={() => setEditing(null)}
         />
       </Page>
     )
   }
 
+  const openText = selected && text && text.id === selected.id ? text.text : null
+  const showList = !(isSmallScreen && selected)
+  const showPane = !isSmallScreen || !!selected
+
+  const list = error ? (
+    <Text c="red" size="sm" ta="center" py="xl" px="md" data-testid="folder-notes-error">
+      {error}
+    </Text>
+  ) : !loaded ? (
+    // the first reading of a big folder takes a while: say so
+    <Flex direction="column" align="center" gap="xs" py={48} px="md" data-testid="folder-notes-loading">
+      <Loader size="sm" />
+      <Text size="sm" c="chatbox-tertiary" ta="center">
+        {t('Please wait: the list of notes is being made…')}
+      </Text>
+    </Flex>
+  ) : data.total === 0 ? (
+    <Text c="chatbox-tertiary" size="sm" ta="center" py="xl" px="md">
+      {query.trim() || tagFilter.length > 0
+        ? t('No note matches.')
+        : t('No notes in this folder yet. Press "+" to write the first one.')}
+    </Text>
+  ) : (
+    <>
+      {data.notes.map((note) => {
+        const hit = found.get(note.id)
+        const active = selected?.id === note.id
+        return (
+          <button
+            key={note.id}
+            type="button"
+            data-testid="folder-note-row"
+            data-active={active ? 'true' : undefined}
+            title={note.id}
+            onClick={() => setSelected(note)}
+            className={`flex w-full cursor-pointer items-start gap-3 rounded-md border-0 px-3 py-2 text-left text-chatbox-primary ${active ? 'bg-chatbox-background-secondary' : 'bg-transparent hover:bg-chatbox-background-secondary'}`}
+          >
+            <ScalableIcon icon={IconFileText} size={18} className="mt-[2px] flex-shrink-0 text-chatbox-tertiary" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm">{note.name}</span>
+              {note.folder && !hit && (
+                <span className="block truncate text-xs text-chatbox-tertiary">{note.folder}</span>
+              )}
+              {hit && (
+                <span className="block truncate text-xs text-chatbox-tertiary">
+                  {hit.matchedBy === 'meaning'
+                    ? `${t('by meaning')} ${Math.round((hit.relevance ?? 0) * 100)}%`
+                    : t('by words')}
+                  {hit.section ? ` · ${hit.section}` : ''}
+                </span>
+              )}
+            </span>
+          </button>
+        )
+      })}
+      {searchMode === 'words' && (
+        <Text c="chatbox-tertiary" size="xs" ta="center" py="sm" px="md">
+          {t(
+            'The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.'
+          )}
+        </Text>
+      )}
+      {data.total > data.notes.length && (
+        <Text c="chatbox-tertiary" size="xs" ta="center" py="sm" px="md">
+          {t('Showing the newest {{shown}} of {{total}} notes. Search or choose a tag to narrow the list.', {
+            shown: data.notes.length,
+            total: data.total,
+          })}
+        </Text>
+      )}
+      {data.truncated && (
+        <Text c="chatbox-tertiary" size="xs" ta="center" py="sm" px="md">
+          {t('The folder is large: only the first files were looked at.')}
+        </Text>
+      )}
+    </>
+  )
+
   return (
     <Page title={title} right={controls}>
-      <Stack className={widthFull ? 'w-full' : 'max-w-4xl mx-auto w-full'} px="md" py="xs" gap={0}>
-        {error ? (
-          <Text c="red" size="sm" ta="center" py="xl" data-testid="folder-notes-error">
-            {error}
-          </Text>
-        ) : !loaded ? null : data.total === 0 ? (
-          <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
-            {query.trim() || tagFilter.length > 0
-              ? t('No note matches.')
-              : t('No notes in this folder yet. Press "+" to write the first one.')}
-          </Text>
-        ) : (
-          data.notes.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={{
-                id: note.id,
-                text: (full[note.id]?.mtimeMs === note.mtimeMs ? full[note.id].text : null) ?? note.preview,
-                createdAt: note.mtimeMs,
-              }}
-              header={
-                renaming?.id === note.id ? (
-                  <TextInput
-                    size="xs"
-                    autoFocus
-                    flex={1}
-                    value={renaming.value}
-                    aria-label={t('Name of the note') ?? 'Name of the note'}
-                    onChange={(e) => setRenaming({ id: note.id, value: e.currentTarget.value })}
-                    onBlur={() => setRenaming(null)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') void rename()
-                      if (e.key === 'Escape') setRenaming(null)
-                    }}
-                  />
-                ) : (
-                  <div className="min-w-0 flex-1">
-                    <Text size="xs" c="chatbox-tertiary" truncate title={note.id}>
-                      {note.folder ? `${note.folder} / ` : ''}
-                      <b>{note.name}</b>
-                      {' · '}
-                      {new Date(note.mtimeMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-                      {found.get(note.id) &&
-                        ` · ${
-                          found.get(note.id)?.matchedBy === 'meaning'
-                            ? `${t('by meaning')} ${Math.round((found.get(note.id)?.relevance ?? 0) * 100)}%`
-                            : t('by words')
-                        }`}
-                    </Text>
-                    {found.get(note.id) && (
-                      <Text size="xs" c="chatbox-tertiary" lineClamp={2} mt={2} data-testid="found-snippet">
-                        {found.get(note.id)?.section ? `${found.get(note.id)?.section}: ` : ''}
-                        {found.get(note.id)?.snippet}
-                      </Text>
-                    )}
-                  </div>
-                )
-              }
-              tags={note.tags}
-              sourceExists={false}
-              onOpenSource={() => undefined}
-              hideSaveFile
-              onExpand={() => void readFull(note).catch(report)}
-              onStartChat={async () => {
-                try {
-                  setQuote(formatSelectionQuote(await readFull(note)))
-                  void navigate({ to: '/' })
-                } catch (e) {
-                  report(e)
-                }
-              }}
-              onCopy={async () => {
-                try {
-                  copyToClipboard(await readFull(note))
-                  toastActions.add(t('copied to clipboard'), 2000)
-                } catch (e) {
-                  report(e)
-                }
-              }}
-              onSaveFile={() => undefined}
-              onEdit={() => void openEditor(note)}
-              ai={
-                ai.modelName
-                  ? { ...ai, suggestTags: async (_text, signal) => ai.suggestTags(await readFull(note), signal) }
-                  : undefined
-              }
-              onAddTags={(tags) => void addTags(note, tags)}
-              onDelete={() => {
-                void notesFolder
-                  .remove(note.id)
-                  .then(() => refresh())
-                  .catch(report)
-              }}
-              extraActions={
-                <>
-                  <NoteAction
-                    icon={IconPencil}
-                    label={t('Rename')}
-                    onClick={() => setRenaming({ id: note.id, value: note.name })}
-                  />
-                  <NoteAction
-                    icon={IconExternalLink}
-                    label={t('Open in the notes app')}
-                    onClick={() => void notesFolder.open(note.id).catch(report)}
-                  />
-                  <NoteAction
-                    icon={IconFolderSearch}
-                    label={t('Show in the folder')}
-                    onClick={() => void notesFolder.reveal(note.id).catch(report)}
-                  />
-                </>
-              }
-            />
-          ))
-        )}
-        {searchMode === 'words' && (
-          <Text c="chatbox-tertiary" size="xs" ta="center" py="sm">
-            {t(
-              'The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.'
+      <div className="flex h-full min-h-0">
+        {showList && (
+          <div
+            className={`flex min-h-0 flex-col border-0 border-r border-solid border-chatbox-border-primary ${isSmallScreen ? 'w-full' : 'w-[340px] flex-shrink-0'}`}
+          >
+            {/* a search that takes time (the first one reads every note) shows it above the list */}
+            {busy && loaded && (
+              <Flex align="center" gap="xs" px="md" py={6} className="flex-shrink-0" data-testid="folder-notes-busy">
+                <Loader size={12} />
+                <Text size="xs" c="chatbox-tertiary">
+                  {byMeaning && debounced.trim()
+                    ? t('Searching by meaning… the first search reads all the notes.')
+                    : t('Updating the list…')}
+                </Text>
+              </Flex>
             )}
-          </Text>
+            <ScrollArea className="min-h-0 flex-1" type="auto">
+              <div className="p-2">{list}</div>
+            </ScrollArea>
+          </div>
         )}
-        {data.total > data.notes.length && (
-          <Text c="chatbox-tertiary" size="xs" ta="center" py="sm">
-            {t('Showing the newest {{shown}} of {{total}} notes. Search or choose a tag to narrow the list.', {
-              shown: data.notes.length,
-              total: data.total,
-            })}
-          </Text>
+        {showPane && (
+          <div className="min-w-0 flex-1">
+            {selected ? (
+              <FolderNotePane
+                key={selected.id}
+                note={selected}
+                text={openText}
+                ai={ai.modelName ? ai : undefined}
+                onClose={() => setSelected(null)}
+                onOpen={() => void notesFolder.open(selected.id).catch(report)}
+                onReveal={() => void notesFolder.reveal(selected.id).catch(report)}
+                onCopy={() => {
+                  if (openText === null) return
+                  copyToClipboard(openText)
+                  toastActions.add(t('copied to clipboard'), 2000)
+                }}
+                onStartChat={() => {
+                  if (openText === null) return
+                  setQuote(formatSelectionQuote(openText))
+                  void navigate({ to: '/' })
+                }}
+                onEdit={() => void openEditor(selected)}
+                onDelete={() => {
+                  void notesFolder
+                    .remove(selected.id)
+                    .then(() => {
+                      setSelected(null)
+                      return refresh()
+                    })
+                    .catch(report)
+                }}
+                onRename={(name) => {
+                  void notesFolder
+                    .rename(selected.id, name)
+                    .then(async (id) => {
+                      await refresh()
+                      const entry = await notesFolder.list('', []).then((l) => l.notes.find((n) => n.id === id) ?? null)
+                      setSelected(entry)
+                    })
+                    .catch(report)
+                }}
+                onAddTags={(tags) => {
+                  void (async () => {
+                    try {
+                      const { text: body, mtimeMs } = await notesFolder.read(selected.id)
+                      const res = await notesFolder.write(selected.id, appendTags(body, tags), mtimeMs)
+                      if (!res.ok) toastActions.add(t('This note was changed outside Rebox; try again.'), 4000)
+                      void refresh()
+                    } catch (e) {
+                      report(e)
+                    }
+                  })()
+                }}
+              />
+            ) : (
+              <Flex h="100%" align="center" justify="center">
+                <Text size="sm" c="chatbox-tertiary">
+                  {t('Choose a note in the list.')}
+                </Text>
+              </Flex>
+            )}
+          </div>
         )}
-        {data.truncated && (
-          <Text c="chatbox-tertiary" size="xs" ta="center" py="sm">
-            {t('The folder is large: only the first files were looked at.')}
-          </Text>
-        )}
-      </Stack>
+      </div>
     </Page>
   )
 }

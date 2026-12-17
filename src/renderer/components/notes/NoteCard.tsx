@@ -13,7 +13,7 @@ import {
   IconTags,
   IconTrash,
 } from '@tabler/icons-react'
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
@@ -31,7 +31,7 @@ const COLLAPSE_SLACK_PX = 32
 const openedNotes = new Set<string>()
 
 /** A note's action: the icon alone, named for a screen reader and by a hint on hover */
-export function NoteAction(props: { icon: typeof IconCopy; label: string; onClick: () => void; color?: string }) {
+function NoteAction(props: { icon: typeof IconCopy; label: string; onClick: () => void; color?: string }) {
   return (
     <Tooltip label={props.label} withArrow openDelay={400}>
       <ActionIcon
@@ -62,16 +62,6 @@ export interface NoteCardProps {
   ai?: NoteAiApi
   /** the tags the user chose from the suggestions: put them at the end of the note */
   onAddTags?: (tags: string[]) => void
-  /** what stands above the text instead of the date and the chat (a note from a folder: its name and place) */
-  header?: ReactNode
-  /** the tags of the note when `note.text` is only the start of it */
-  tags?: string[]
-  /** the note is unfolded: a card that holds only the start of the text reads the rest */
-  onExpand?: () => void
-  /** more actions, before Edit */
-  extraActions?: ReactNode
-  /** the note is a file already: "Save as file" has nothing to add */
-  hideSaveFile?: boolean
 }
 
 /** A saved passage, with what can be done with it under it */
@@ -88,9 +78,7 @@ export function NoteCard(props: NoteCardProps) {
   const tagFilter = useUIStore((s) => s.tagFilter)
   const toggleTag = useUIStore((s) => s.toggleTagFilter)
   // a tag written several times in a text is shown once
-  const tags = (
-    props.tags ? props.tags.map((tag) => ({ type: 'tag' as const, value: `#${tag}`, tag })) : tokenizeName(note.text)
-  )
+  const tags = tokenizeName(note.text)
     .filter((x) => x.type === 'tag')
     .filter((x, i, all) => all.findIndex((y) => y.type === 'tag' && x.type === 'tag' && y.tag === x.tag) === i)
   const date = new Date(note.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -121,11 +109,6 @@ export function NoteCard(props: NoteCardProps) {
   // a line of tags at the end of the text is shown once, as the buttons under it
   const shownText = withoutTrailingTagLine(note.text)
   const cut = tall && !expanded
-  // a card that holds only the start of a text reads the rest of a note that stays unfolded (after the page was left)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again only when the note or its fold changes
-  useEffect(() => {
-    if (expanded) props.onExpand?.()
-  }, [expanded, note.id, note.createdAt])
   const toggleExpanded = () => {
     if (expanded) openedNotes.delete(note.id)
     else openedNotes.add(note.id)
@@ -144,13 +127,10 @@ export function NoteCard(props: NoteCardProps) {
       }}
     >
       <Flex justify="space-between" align="center" gap="xs" mb={6}>
-        {props.header ?? (
-          <Text size="xs" c="chatbox-tertiary">
-            {date}
-          </Text>
-        )}
-        {!props.header &&
-          note.source &&
+        <Text size="xs" c="chatbox-tertiary">
+          {date}
+        </Text>
+        {note.source &&
           (props.sourceExists ? (
             <Button
               size="compact-xs"
@@ -251,9 +231,7 @@ export function NoteCard(props: NoteCardProps) {
             )}
             <NoteAction icon={IconCopy} label={t('Copy')} onClick={props.onCopy} />
             <NoteAction icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
-            {!props.hideSaveFile && (
-              <NoteAction icon={IconFileDownload} label={t('Save as file')} onClick={props.onSaveFile} />
-            )}
+            <NoteAction icon={IconFileDownload} label={t('Save as file')} onClick={props.onSaveFile} />
             {props.ai?.modelName && (
               <NoteAction
                 icon={IconTags}
@@ -261,7 +239,6 @@ export function NoteCard(props: NoteCardProps) {
                 onClick={() => void findTags()}
               />
             )}
-            {props.extraActions}
             <NoteAction icon={IconEdit} label={t('Edit')} onClick={props.onEdit} />
             <NoteAction icon={IconTrash} label={t('Delete')} color="red" onClick={() => setConfirmDelete(true)} />
           </>

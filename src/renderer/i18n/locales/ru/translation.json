@@ -1625,5 +1625,13 @@
   "by words": "по словам",
   "Rename": "Переименовать",
   "Name of the note": "Название заметки",
-  "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.": "Модель эмбеддингов не установлена, поэтому сравнивались только слова. Установите её в Настройки → База знаний."
+  "The embedding model is not installed, so only the words were compared. Install it in Settings → Knowledge Base.": "Модель эмбеддингов не установлена, поэтому сравнивались только слова. Установите её в Настройки → База знаний.",
+  "Please wait: the list of notes is being made…": "Подождите: создаётся список заметок…",
+  "Updating the list…": "Обновляется список…",
+  "Searching by meaning… the first search reads all the notes.": "Поиск по смыслу… первый поиск читает все заметки.",
+  "Choose a note in the list.": "Выберите заметку в списке.",
+  "Reading the note…": "Читается заметка…",
+  "Move this note to the trash?": "Отправить эту заметку в корзину?",
+  "Copy text": "Копировать текст",
+  "Reveal": "Показать в папке"
 }

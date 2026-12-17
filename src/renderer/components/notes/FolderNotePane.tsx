@@ -1,0 +1,220 @@
+import { ActionIcon, Button, Flex, Loader, ScrollArea, Text, TextInput, Tooltip } from '@mantine/core'
+import type { TagSuggestion } from '@shared/note-ai'
+import type { FolderNote } from '@shared/notes-folder'
+import { withoutTrailingTagLine } from '@shared/tags'
+import {
+  IconCopy,
+  IconExternalLink,
+  IconFolderSearch,
+  IconMessagePlus,
+  IconPencil,
+  IconPencilCog,
+  IconTags,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ScalableIcon } from '@/components/common/ScalableIcon'
+import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
+import { useUIStore } from '@/stores/uiStore'
+import { NoteText } from './NoteText'
+import { TagSuggestions } from './TagSuggestions'
+
+function PaneIcon(props: { icon: typeof IconCopy; label: string; onClick: () => void; color?: string }) {
+  return (
+    <Tooltip label={props.label} withArrow openDelay={400}>
+      <ActionIcon
+        variant="subtle"
+        color={props.color ?? 'chatbox-tertiary'}
+        size="md"
+        aria-label={props.label}
+        onClick={props.onClick}
+      >
+        <ScalableIcon icon={props.icon} size={16} />
+      </ActionIcon>
+    </Tooltip>
+  )
+}
+
+/**
+ * The note of the folder that is open beside the list: its name, what can be done with the file (open it in the notes
+ * app, copy the text, show it in the folder) and with the note (ask about it, tags, rename, edit, delete), its tags,
+ * and its text drawn as Markdown, all of it.
+ */
+export function FolderNotePane(props: {
+  note: FolderNote
+  /** the whole text; null while it is being read */
+  text: string | null
+  ai?: NoteAiApi
+  onClose: () => void
+  onOpen: () => void
+  onReveal: () => void
+  onCopy: () => void
+  onStartChat: () => void
+  onEdit: () => void
+  onDelete: () => void
+  onRename: (name: string) => void
+  onAddTags: (tags: string[]) => void
+}) {
+  const { note } = props
+  const { t } = useTranslation()
+  const tagFilter = useUIStore((s) => s.tagFilter)
+  const toggleTag = useUIStore((s) => s.toggleTagFilter)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [suggestions, setSuggestions] = useState<TagSuggestion[] | null>(null)
+  const [finding, setFinding] = useState(false)
+  const [findError, setFindError] = useState<string | null>(null)
+
+  const findTags = async () => {
+    if (!props.ai || finding || props.text === null) return
+    setFinding(true)
+    setFindError(null)
+    try {
+      setSuggestions(await props.ai.suggestTags(props.text))
+    } catch (e) {
+      setFindError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setFinding(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full min-w-0 flex-col" data-testid="folder-note-pane">
+      <Flex align="center" gap="xs" px="md" py={10} wrap="wrap" className="flex-shrink-0">
+        {renaming !== null ? (
+          <TextInput
+            size="xs"
+            autoFocus
+            flex={1}
+            miw={160}
+            value={renaming}
+            aria-label={t('Name of the note') ?? 'Name of the note'}
+            onChange={(e) => setRenaming(e.currentTarget.value)}
+            onBlur={() => setRenaming(null)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                props.onRename(renaming)
+                setRenaming(null)
+              }
+              if (e.key === 'Escape') setRenaming(null)
+            }}
+          />
+        ) : (
+          <Text fw={600} size="sm" flex={1} miw={120} truncate title={note.id}>
+            {note.name}
+          </Text>
+        )}
+        <Button
+          size="compact-xs"
+          variant="light"
+          leftSection={<ScalableIcon icon={IconExternalLink} size={13} />}
+          onClick={props.onOpen}
+        >
+          {t('Open in the notes app')}
+        </Button>
+        <Button
+          size="compact-xs"
+          variant="subtle"
+          color="gray"
+          leftSection={<ScalableIcon icon={IconCopy} size={13} />}
+          onClick={props.onCopy}
+        >
+          {t('Copy text')}
+        </Button>
+        <Button
+          size="compact-xs"
+          variant="subtle"
+          color="gray"
+          leftSection={<ScalableIcon icon={IconFolderSearch} size={13} />}
+          onClick={props.onReveal}
+        >
+          {t('Reveal')}
+        </Button>
+        <PaneIcon icon={IconX} label={t('Close')} onClick={props.onClose} />
+      </Flex>
+      <Flex align="center" gap={2} px="md" pb={6} wrap="wrap" className="flex-shrink-0">
+        <Text size="xs" c="chatbox-tertiary" mr="xs">
+          {note.folder ? `${note.folder} / ` : ''}
+          {new Date(note.mtimeMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+        </Text>
+        {confirmDelete ? (
+          <>
+            <Text size="xs" c="red" mr={4}>
+              {t('Move this note to the trash?')}
+            </Text>
+            <Button size="compact-xs" color="red" variant="light" onClick={props.onDelete}>
+              {t('Delete')}
+            </Button>
+            <Button size="compact-xs" variant="subtle" onClick={() => setConfirmDelete(false)}>
+              {t('cancel')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <PaneIcon icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
+            {props.ai?.modelName && (
+              <PaneIcon
+                icon={IconTags}
+                label={finding ? t('Looking for tags…') : t('Suggest tags')}
+                onClick={() => void findTags()}
+              />
+            )}
+            <PaneIcon icon={IconPencilCog} label={t('Rename')} onClick={() => setRenaming(note.name)} />
+            <PaneIcon icon={IconPencil} label={t('Edit')} onClick={props.onEdit} />
+            <PaneIcon icon={IconTrash} label={t('Delete')} color="red" onClick={() => setConfirmDelete(true)} />
+          </>
+        )}
+      </Flex>
+      <ScrollArea className="min-h-0 flex-1" type="auto">
+        <div className="px-4 pb-6">
+          {note.tags.length > 0 && (
+            <Flex gap={8} wrap="wrap" mb="xs">
+              {note.tags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`text-xs cursor-pointer bg-transparent border-0 p-0 hover:underline ${tagFilter.includes(tag) ? 'text-[var(--chatbox-tint-brand)] font-medium' : 'text-chatbox-tint-tertiary'}`}
+                  onClick={() => toggleTag(tag)}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </Flex>
+          )}
+          {(suggestions || findError) && (
+            <div className="mb-3">
+              {findError && (
+                <Text size="xs" c="red">
+                  {findError}
+                </Text>
+              )}
+              {suggestions && (
+                <TagSuggestions
+                  suggestions={suggestions}
+                  onAdd={(tags) => {
+                    props.onAddTags(tags)
+                    setSuggestions(null)
+                  }}
+                  onCancel={() => setSuggestions(null)}
+                />
+              )}
+            </div>
+          )}
+          {props.text === null ? (
+            <Flex align="center" gap="xs" py="md">
+              <Loader size="xs" />
+              <Text size="xs" c="chatbox-tertiary">
+                {t('Reading the note…')}
+              </Text>
+            </Flex>
+          ) : (
+            // a line of tags at the end of the text is shown once, as the tags above
+            <NoteText id={`file-${note.id}`} text={withoutTrailingTagLine(props.text)} />
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  )
+}
