@@ -1635,9 +1635,6 @@
   "Copy text": "Copy text",
   "Reveal": "Reveal",
   "Max": "Max",
-  "DeepSeek peak hours: the price is double until {{local}} your time ({{utc}} UTC).": "DeepSeek peak hours: the price is double until {{local}} your time ({{utc}} UTC).",
-  "DeepSeek off-peak hours: half the price until {{local}} your time ({{utc}} UTC).": "DeepSeek off-peak hours: half the price until {{local}} your time ({{utc}} UTC).",
-  "Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, except the public holidays of China.": "Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, except the public holidays of China.",
   "DeepSeek peak hours": "DeepSeek peak hours",
   "DeepSeek off-peak hours: half price": "DeepSeek off-peak hours: half price",
   "peak": "peak",
@@ -1656,5 +1653,15 @@
   "Formatting… part {{part}} of {{parts}}": "Formatting… part {{part}} of {{parts}}",
   "Formatting…": "Formatting…",
   "Review the formatting: nothing is changed until you accept.": "Review the formatting: nothing is changed until you accept.",
-  "Accept": "Accept"
+  "Accept": "Accept",
+  "{{n}} min": "{{n}} min",
+  "{{n}} h": "{{n}} h",
+  "{{hours}} h {{minutes}} min": "{{hours}} h {{minutes}} min",
+  "{{n}} d": "{{n}} d",
+  "{{days}} d {{hours}} h": "{{days}} d {{hours}} h",
+  "until {{time}} today": "until {{time}} today",
+  "until {{time}} tomorrow": "until {{time}} tomorrow",
+  "until {{when}}": "until {{when}}",
+  "Off-peak in {{in}}, lasts {{until}}": "Off-peak in {{in}}, lasts {{until}}",
+  "Off-peak {{until}} ({{left}} left)": "Off-peak {{until}} ({{left}} left)"
 }

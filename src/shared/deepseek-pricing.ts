@@ -61,18 +61,30 @@ export interface PriceWindow {
   peak: boolean
   /** when it changes (ms since the epoch) */
   changeAt: number
+  /** when the state that begins at `changeAt` ends: the other change after that one */
+  endsAt: number
 }
 
-/** The state at `now` and the next moment it changes (looked for up to a month ahead; a long holiday is under that) */
-export function deepseekPriceWindow(now: number): PriceWindow {
-  const peak = isPeak(now)
-  const dayStart = Math.floor(now / DAY_MS) * DAY_MS
+/** The first moment after `from` at which the state differs from the one at `from` (looked for up to a month ahead) */
+function nextChange(from: number): number {
+  const peak = isPeak(from)
+  const dayStart = Math.floor(from / DAY_MS) * DAY_MS
+  const hours = PEAK_HOURS_UTC.flat().sort((a, b) => a - b)
   for (let day = 0; day <= 31; day++) {
     // the state can change only where a peak window starts or ends
-    for (const hour of PEAK_HOURS_UTC.flat().sort((a, b) => a - b)) {
+    for (const hour of hours) {
       const at = dayStart + day * DAY_MS + hour * 3_600_000
-      if (at > now && isPeak(at) !== peak) return { peak, changeAt: at }
+      if (at > from && isPeak(at) !== peak) return at
     }
   }
-  return { peak, changeAt: now + 31 * DAY_MS }
+  return from + 31 * DAY_MS
+}
+
+/**
+ * The state at `now`, when it changes, and when the next state ends in its turn ("off-peak in 15 minutes, and it
+ * lasts until 23:00"). A long holiday is well under the month that is looked ahead.
+ */
+export function deepseekPriceWindow(now: number): PriceWindow {
+  const changeAt = nextChange(now)
+  return { peak: isPeak(now), changeAt, endsAt: nextChange(changeAt) }
 }

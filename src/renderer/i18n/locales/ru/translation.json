@@ -1635,9 +1635,6 @@
   "Copy text": "Копировать текст",
   "Reveal": "Показать в папке",
   "Max": "Максимальный",
-  "DeepSeek peak hours: the price is double until {{local}} your time ({{utc}} UTC).": "Пиковые часы DeepSeek: цена вдвое выше до {{local}} по вашему времени ({{utc}} UTC).",
-  "DeepSeek off-peak hours: half the price until {{local}} your time ({{utc}} UTC).": "Непиковые часы DeepSeek: полцены до {{local}} по вашему времени ({{utc}} UTC).",
-  "Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, except the public holidays of China.": "Пик: 01:00–04:00 и 06:00–10:00 UTC, с понедельника по пятницу, кроме государственных праздников Китая.",
   "DeepSeek peak hours": "Пиковые часы DeepSeek",
   "DeepSeek off-peak hours: half price": "Непиковые часы DeepSeek: полцены",
   "peak": "пик",
@@ -1656,5 +1653,15 @@
   "Formatting… part {{part}} of {{parts}}": "Форматирование… часть {{part}} из {{parts}}",
   "Formatting…": "Форматирование…",
   "Review the formatting: nothing is changed until you accept.": "Проверьте форматирование: пока вы не примете, ничего не меняется.",
-  "Accept": "Принять"
+  "Accept": "Принять",
+  "{{n}} min": "{{n}} мин",
+  "{{n}} h": "{{n}} ч",
+  "{{hours}} h {{minutes}} min": "{{hours}} ч {{minutes}} мин",
+  "{{n}} d": "{{n}} д",
+  "{{days}} d {{hours}} h": "{{days}} д {{hours}} ч",
+  "until {{time}} today": "до {{time}} сегодня",
+  "until {{time}} tomorrow": "до {{time}} завтра",
+  "until {{when}}": "до {{when}}",
+  "Off-peak in {{in}}, lasts {{until}}": "Офпик через {{in}}, продлится {{until}}",
+  "Off-peak {{until}} ({{left}} left)": "Офпик {{until}} (ещё {{left}})"
 }

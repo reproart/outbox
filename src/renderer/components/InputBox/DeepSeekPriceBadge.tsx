@@ -2,23 +2,39 @@ import { Text, Tooltip } from '@mantine/core'
 import { deepseekPriceWindow } from '@shared/deepseek-pricing'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { dayKind, type DurationParts, durationParts } from './deepseek-price-text'
 
-/** When the price changes, in the user's time (the date too when it is not today) and in UTC */
-function whenText(changeAt: number, now: number): { local: string; utc: string } {
-  const d = new Date(changeAt)
-  const sameDay = new Date(now).toDateString() === d.toDateString()
-  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  return {
-    local: sameDay
-      ? time
-      : `${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`,
-    utc: `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`,
+type T = (key: string, options?: Record<string, unknown>) => string
+
+function durationText(d: DurationParts, t: T): string {
+  switch (d.kind) {
+    case 'minutes':
+      return t('{{n}} min', { n: d.n })
+    case 'hours':
+      return t('{{n}} h', { n: d.n })
+    case 'hoursMinutes':
+      return t('{{hours}} h {{minutes}} min', { hours: d.hours, minutes: d.minutes })
+    case 'days':
+      return t('{{n}} d', { n: d.n })
+    case 'daysHours':
+      return t('{{days}} d {{hours}} h', { days: d.days, hours: d.hours })
   }
+}
+
+/** "until 23:00 today", "until 04:00 tomorrow", "until Mon 04:00" (the user's time) */
+function untilText(at: number, now: number, t: T): string {
+  const d = new Date(at)
+  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const kind = dayKind(at, now)
+  if (kind === 'today') return t('until {{time}} today', { time })
+  if (kind === 'tomorrow') return t('until {{time}} tomorrow', { time })
+  return t('until {{when}}', { when: `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}` })
 }
 
 /**
  * DeepSeek's price now: half outside the peak hours (see shared/deepseek-pricing.ts). Green "½" while it is cheap, a
- * dim "peak" while it is not; the hint says until when, in the user's time. It only informs: nothing is sent anywhere.
+ * dim "peak" while it is not. The hint is one line of what matters: in peak, when the cheap time begins and how long
+ * it lasts; in the cheap time, until when and how much is left. It only informs: nothing is sent anywhere.
  */
 export function DeepSeekPriceBadge() {
   const { t } = useTranslation()
@@ -28,19 +44,18 @@ export function DeepSeekPriceBadge() {
     const timer = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(timer)
   }, [])
-  const { peak, changeAt } = deepseekPriceWindow(now)
-  const when = whenText(changeAt, now)
+  const { peak, changeAt, endsAt } = deepseekPriceWindow(now)
   const label = peak
-    ? t('DeepSeek peak hours: the price is double until {{local}} your time ({{utc}} UTC).', when)
-    : t('DeepSeek off-peak hours: half the price until {{local}} your time ({{utc}} UTC).', when)
+    ? t('Off-peak in {{in}}, lasts {{until}}', {
+        in: durationText(durationParts(changeAt - now), t as T),
+        until: untilText(endsAt, now, t as T),
+      })
+    : t('Off-peak {{until}} ({{left}} left)', {
+        until: untilText(changeAt, now, t as T),
+        left: durationText(durationParts(changeAt - now), t as T),
+      })
   return (
-    <Tooltip
-      withArrow
-      multiline
-      w={260}
-      position="top"
-      label={`${label} ${t('Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, except the public holidays of China.')}`}
-    >
+    <Tooltip withArrow position="top" label={label}>
       <Text
         span
         size="xs"

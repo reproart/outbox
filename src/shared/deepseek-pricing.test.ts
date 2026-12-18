@@ -46,15 +46,37 @@ describe('DeepSeek peak hours', () => {
 })
 
 describe('deepseekPriceWindow', () => {
-  it('names the next change: the end of a window, the start of the next one', () => {
-    expect(deepseekPriceWindow(at('2026-12-16T02:30:00'))).toEqual({ peak: true, changeAt: at('2026-12-16T04:00:00') })
-    expect(deepseekPriceWindow(at('2026-12-16T04:30:00'))).toEqual({ peak: false, changeAt: at('2026-12-16T06:00:00') })
-    expect(deepseekPriceWindow(at('2026-12-16T07:00:00'))).toEqual({ peak: true, changeAt: at('2026-12-16T10:00:00') })
+  it('names the next change and the one after it', () => {
+    expect(deepseekPriceWindow(at('2026-12-16T02:30:00'))).toEqual({
+      peak: true,
+      changeAt: at('2026-12-16T04:00:00'),
+      endsAt: at('2026-12-16T06:00:00'),
+    })
+    expect(deepseekPriceWindow(at('2026-12-16T04:30:00'))).toEqual({
+      peak: false,
+      changeAt: at('2026-12-16T06:00:00'),
+      endsAt: at('2026-12-16T10:00:00'),
+    })
+    expect(deepseekPriceWindow(at('2026-12-16T07:00:00'))).toEqual({
+      peak: true,
+      changeAt: at('2026-12-16T10:00:00'),
+      endsAt: at('2026-12-17T01:00:00'),
+    })
   })
 
-  it('skips the days that never change: after the last window of Friday the next peak is Monday', () => {
-    expect(deepseekPriceWindow(at('2026-12-18T11:00:00'))).toEqual({ peak: false, changeAt: at('2026-12-21T01:00:00') })
-    expect(deepseekPriceWindow(at('2026-12-19T12:00:00'))).toEqual({ peak: false, changeAt: at('2026-12-21T01:00:00') })
+  it('skips the days that never change: after the last window of Friday the cheap time runs to Monday', () => {
+    expect(deepseekPriceWindow(at('2026-12-18T11:00:00'))).toEqual({
+      peak: false,
+      changeAt: at('2026-12-21T01:00:00'),
+      endsAt: at('2026-12-21T04:00:00'),
+    })
+    expect(deepseekPriceWindow(at('2026-12-19T12:00:00')).changeAt).toBe(at('2026-12-21T01:00:00'))
+    // in the peak of Friday the off-peak that begins lasts only until the next window
+    expect(deepseekPriceWindow(at('2026-12-18T07:00:00'))).toEqual({
+      peak: true,
+      changeAt: at('2026-12-18T10:00:00'),
+      endsAt: at('2026-12-21T01:00:00'),
+    })
   })
 
   it('skips a holiday week: off-peak until the first working day', () => {
@@ -62,5 +84,11 @@ describe('deepseekPriceWindow', () => {
     expect(deepseekPriceWindow(at('2027-02-04T12:00:00')).changeAt).toBe(at('2027-02-15T01:00:00'))
     // Golden Week 2026 ends on Wednesday 7 October: Thursday 8th at 01:00 is the first peak
     expect(deepseekPriceWindow(at('2026-09-30T11:00:00')).changeAt).toBe(at('2026-10-08T01:00:00'))
+    // the peak before a holiday: the cheap time that follows runs to the end of the holiday
+    expect(deepseekPriceWindow(at('2026-09-30T07:00:00'))).toMatchObject({
+      peak: true,
+      changeAt: at('2026-09-30T10:00:00'),
+      endsAt: at('2026-10-08T01:00:00'),
+    })
   })
 })
