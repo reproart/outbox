@@ -5,11 +5,11 @@
  */
 export const BRAND = {
   /** the name of the app, as people see it */
-  name: 'Rebox',
+  name: 'Outbox',
   /** the GitHub repository (owner/name) where the project, its releases (the updates) and its issues are */
-  repo: 'reproart/rebox',
-  /** the scheme of deep links (`rebox://mcp/install?...`); a run from the sources adds `-dev` */
-  protocol: 'rebox',
+  repo: 'reproart/outbox',
+  /** the scheme of deep links (`outbox://mcp/install?...`); a run from the sources adds `-dev` */
+  protocol: 'outbox',
 } as const
 
 export const REPO_URL = `https://github.com/${BRAND.repo}`

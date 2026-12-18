@@ -32,8 +32,8 @@ describe('brand', () => {
     expect(normalizeDeepLink(`${BRAND.protocol}://x`)).toBe(`${BRAND.protocol}://x`)
   })
 
-  it("is Rebox's own: the values the shipped app has had so far", () => {
-    // a change here changes the name, the update source and the link scheme of the app: it is the stable line's job only
-    expect(BRAND).toEqual({ name: 'Rebox', repo: 'reproart/rebox', protocol: 'rebox' })
+  it('is the stable line\'s own: Outbox, its repository and its link scheme', () => {
+    // on the development line (Rebox) these are { name: 'Rebox', repo: 'reproart/rebox', protocol: 'rebox' }
+    expect(BRAND).toEqual({ name: 'Outbox', repo: 'reproart/outbox', protocol: 'outbox' })
   })
 })

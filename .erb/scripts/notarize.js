@@ -16,7 +16,7 @@ module.exports = async function notarizeMacos(context) {
 
     await notarize({
         tool: 'notarytool',
-        appBundleId: 'io.github.reproart.rebox',
+        appBundleId: 'io.github.reproart.outbox',
         appPath: `${appOutDir}/${appName}.app`,
         appleId: process.env.APPLE_ID,
         appleIdPassword: process.env.APPLE_ID_PASS,

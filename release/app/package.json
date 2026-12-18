@@ -1,13 +1,13 @@
 {
-  "name": "rebox",
-  "productName": "rebox",
-  "version": "0.1.115",
-  "description": "Rebox - a lean desktop client for AI models (fork of Chatbox CE)",
+  "name": "outbox",
+  "productName": "outbox",
+  "version": "1.0.0",
+  "description": "Outbox - the stable line of Rebox, a lean desktop client for AI models (fork of Chatbox CE)",
   "author": {
     "name": "reproart",
-    "url": "https://github.com/reproart/rebox"
+    "url": "https://github.com/reproart/outbox"
   },
-  "homepage": "https://github.com/reproart/rebox",
+  "homepage": "https://github.com/reproart/outbox",
   "main": "./dist/main/main.js",
   "scripts": {
     "rebuild": "node ../../.erb/scripts/electron-rebuild.cjs",

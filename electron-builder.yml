@@ -1,10 +1,10 @@
-productName: Rebox
-appId: io.github.reproart.rebox
-copyright: Copyright © Chatbox contributors, Rebox contributors (GPLv3)
+productName: Outbox
+appId: io.github.reproart.outbox
+copyright: Copyright © Chatbox contributors, Rebox contributors, Outbox contributors (GPLv3)
 protocols:
-  - name: Rebox
+  - name: Outbox
     schemes:
-      - rebox
+      - outbox
 asar: true
 asarUnpack:
   - "**\\*.{node,dll}"
@@ -30,7 +30,7 @@ afterPack: .erb/scripts/after-pack.cjs
 mac:
   notarize: false
   category: public.app-category.developer-tools
-  artifactName: rebox-${version}-mac-${arch}.${ext}
+  artifactName: outbox-${version}-mac-${arch}.${ext}
   target:
     target: dmg
     arch:
@@ -39,7 +39,7 @@ mac:
   type: distribution
   hardenedRuntime: true
   extendInfo:
-    NSMicrophoneUsageDescription: Rebox uses the microphone for voice input, only when you press the microphone button. Recognition runs on this computer.
+    NSMicrophoneUsageDescription: Outbox uses the microphone for voice input, only when you press the microphone button. Recognition runs on this computer.
   entitlements: assets/entitlements.mac.plist
   entitlementsInherit: assets/entitlements.mac.plist
   gatekeeperAssess: false
@@ -61,7 +61,7 @@ win:
         - arm64
   verifyUpdateCodeSignature: false
   # Rebox: x64 and arm64 installers must have different names
-  artifactName: rebox-${version}-win-${arch}-Setup.${ext}
+  artifactName: outbox-${version}-win-${arch}-Setup.${ext}
   # Unsigned by default. To sign, add CSC_LINK / CSC_KEY_PASSWORD (a .pfx) as repo secrets.
 
 nsis:
@@ -72,7 +72,7 @@ nsis:
   include: assets/installer.nsh
 
 linux:
-  executableName: rebox
+  executableName: outbox
   synopsis: Lean desktop client for AI models
   maintainer: reproart <noreply@github.com>
   target:
@@ -85,11 +85,11 @@ linux:
         - x64
         - arm64
   category: Development
-  artifactName: rebox-${version}-${arch}.${ext}
+  artifactName: outbox-${version}-${arch}.${ext}
 
 deb:
-  packageName: rebox
-  # Stop a running Rebox before upgrade/removal (see the script for why)
+  packageName: outbox
+  # Stop a running Outbox before upgrade/removal (see the script for why)
   fpm:
     - --before-install=.erb/scripts/deb-stop-running-app.sh
     - --before-remove=.erb/scripts/deb-stop-running-app.sh
@@ -105,7 +105,7 @@ deb:
     - libsecret-1-0
 
 appImage:
-  artifactName: rebox-${version}-${arch}.${ext}
+  artifactName: outbox-${version}-${arch}.${ext}
 
 directories:
   app: release/app
