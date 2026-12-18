@@ -20,6 +20,7 @@ import {
   isSupportedFile,
 } from '@shared/file-extensions'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
+import { cacheDrop, recentCache } from '@shared/cache-stats'
 import type { ThinkingLevel } from '@shared/models/thinking'
 import { nextField, type Starter, type StarterAction, type TemplateFill, unresolvedFields } from '@shared/starter'
 import { getModel } from '@shared/providers'
@@ -388,6 +389,11 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     const attachments = preConstructedMessage.attachments || []
 
     const { session: currentSession } = useSession(sessionId || null)
+    // the provider's prompt cache over the answers of this chat (when it says), and a fall of it
+    const cacheStats = useMemo(
+      () => ({ recent: recentCache(currentSession?.messages ?? []), drop: cacheDrop(currentSession?.messages ?? []) }),
+      [currentSession?.messages]
+    )
     const { sessionSettings: currentSessionMergedSettings } = useSessionSettings(sessionId || null)
 
     // Get current messages for token counting - will only recalculate when stable messages actually change
@@ -2020,6 +2026,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   chapterCount={(currentSession?.threads?.length ?? 0) + 1}
                   carriedMessageCount={carriedMessageCount}
                   contextWindow={effectiveContextWindow ?? undefined}
+                  cache={cacheStats.recent}
+                  cacheDrop={cacheStats.drop}
                   currentMessageCount={(currentContextMessageIds?.length ?? 0) + carriedMessageCount}
                   maxContextMessageCount={currentSessionMergedSettings?.maxContextMessageCount}
                   onCompressClick={sessionId && !isNewSession ? () => setShowCompressionModal(true) : undefined}

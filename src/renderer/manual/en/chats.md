@@ -73,6 +73,8 @@ A model has a limited context window. When a long chat nears it, Rebox helps in 
 
 The *Context* indicator in the input box shows how much of the window is used.
 
+**The provider's prompt cache.** A provider that keeps the start of a long request in its cache reads it again at a fraction of the price and much faster, so Rebox keeps what comes first in a request unchanged from turn to turn. Whether it works is visible: under an answer (with *Show token usage* on in Settings → Chat) stands **cache 82%**, with the hint *10 100 of 12 340 input tokens came from the provider's prompt cache*; the menu of the token counter in the input box has a line **Prompt cache** with the share over the last five answers (the first answer of a chat is not counted: there is nothing to hit yet; a request under 1000 tokens is not judged, some providers cannot cache so little). If the last answer lost a cache that the answers before it had, the line turns orange and says so: usually the model, the tools or the settings were changed, which makes the provider read everything again. A pause of over five minutes is not reported (providers forget the cache then whatever you do). A provider that does not report cached tokens shows nothing, which is not 0%. The local API gives the same numbers in `usage.cached`.
+
 ## Memory of earlier conversations
 
 You always see the whole chat; the model sees a summary and the latest messages, so that its context stays small and cheap. When you ask *"do you remember we discussed…"*, the model looks the answer up instead of guessing. **Settings → Chat Settings → Memory of earlier conversations** chooses how far it may look:

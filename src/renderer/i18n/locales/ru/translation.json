@@ -1663,5 +1663,10 @@
   "until {{time}} tomorrow": "до {{time}} завтра",
   "until {{when}}": "до {{when}}",
   "Off-peak in {{in}}, lasts {{until}}": "Офпик через {{in}}, продлится {{until}}",
-  "Off-peak {{until}} ({{left}} left)": "Офпик {{until}} (ещё {{left}})"
+  "Off-peak {{until}} ({{left}} left)": "Офпик {{until}} (ещё {{left}})",
+  "cache {{percent}}%": "кэш {{percent}}%",
+  "{{cached}} of {{input}} input tokens came from the provider's prompt cache": "{{cached}} из {{input}} входных токенов взяты из кэша промпта провайдера",
+  "Prompt cache": "Кэш промпта",
+  "The share of the input that the provider took from its cache, over the last {{count}} answers": "Доля входных токенов, которые провайдер взял из кэша, по последним ответам ({{count}})",
+  "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.": "Последний ответ попал в кэш только на {{after}}% (раньше: {{before}}%). Вероятно, изменились модель, инструменты или настройки, из-за чего провайдер читает весь запрос заново."
 }

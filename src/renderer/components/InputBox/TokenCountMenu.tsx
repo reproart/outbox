@@ -17,6 +17,9 @@ type Props = {
   chapterCount?: number
   carriedMessageCount?: number
   contextWindow?: number
+  /** the provider's prompt cache over the last answers, and a fall of it (see shared/cache-stats.ts); unset: the provider says nothing */
+  cache?: { percent: number; answers: number } | null
+  cacheDrop?: { before: number; after: number } | null
   currentMessageCount?: number
   maxContextMessageCount?: number
   children?: React.ReactNode
@@ -38,6 +41,8 @@ const TokenCountMenu: FC<Props> = ({
   chapterCount = 1,
   carriedMessageCount = 0,
   contextWindow,
+  cache,
+  cacheDrop,
   currentMessageCount,
   maxContextMessageCount,
   children,
@@ -182,6 +187,38 @@ const TokenCountMenu: FC<Props> = ({
                 {formatNumber(contextWindow)}
               </Text>
             </Flex>
+          </Menu.Item>
+        )}
+
+        {cache && (
+          <Menu.Item disabled style={{ cursor: 'default', whiteSpace: 'normal' }} data-testid="cache-line">
+            <Flex justify="space-between" align="center" gap="xs">
+              <Text size="sm">{t('Prompt cache')}:</Text>
+              <Tooltip
+                label={t(
+                  'The share of the input that the provider took from its cache, over the last {{count}} answers',
+                  {
+                    count: cache.answers,
+                  }
+                )}
+                withArrow
+                multiline
+                w={240}
+                position="left"
+              >
+                <Text size="sm" fw={500} c={cacheDrop ? 'orange' : undefined}>
+                  {cache.percent}%
+                </Text>
+              </Tooltip>
+            </Flex>
+            {cacheDrop && (
+              <Text size="xs" c="orange" mt={2} maw={260} data-testid="cache-drop">
+                {t(
+                  'The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.',
+                  { before: cacheDrop.before, after: cacheDrop.after }
+                )}
+              </Text>
+            )}
           </Menu.Item>
         )}
 

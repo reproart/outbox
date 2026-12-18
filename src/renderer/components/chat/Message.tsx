@@ -41,6 +41,7 @@ import { copyToClipboard } from '@/packages/navigator'
 import { countWord } from '@/packages/word-count'
 import { answerFileName, embedLibraryPictures, markdownFileContent, type PictureData } from '@/utils/answer-file'
 import platform from '@/platform'
+import { cacheShare } from '@shared/cache-stats'
 import { saveNoteToCurrentSource } from '@/packages/notes-folder'
 import { getSession } from '@/stores/chatStore'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -226,6 +227,17 @@ const _Message: FC<Props> = (props) => {
     if (showTokenUsed && msg.role === 'assistant' && !msg.generating) {
       const tokens = msg.usage?.totalTokens ? msg.usage.totalTokens : msg.tokensUsed
       if (tokens) tips.push({ label: `${tokens} tokens`, tooltip: t('Total tokens consumed') as string })
+      // how much of the input the provider took from its prompt cache (only when it says)
+      const cache = cacheShare(msg)
+      if (cache) {
+        tips.push({
+          label: t('cache {{percent}}%', { percent: cache.percent }) as string,
+          tooltip: t("{{cached}} of {{input}} input tokens came from the provider's prompt cache", {
+            cached: cache.cached,
+            input: cache.input,
+          }) as string,
+        })
+      }
     }
     if (showWordCount && !msg.generating) {
       const wc = msg.wordCount !== undefined ? msg.wordCount : countWord(getMessageText(msg))

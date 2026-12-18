@@ -1663,5 +1663,10 @@
   "until {{time}} tomorrow": "until {{time}} tomorrow",
   "until {{when}}": "until {{when}}",
   "Off-peak in {{in}}, lasts {{until}}": "Off-peak in {{in}}, lasts {{until}}",
-  "Off-peak {{until}} ({{left}} left)": "Off-peak {{until}} ({{left}} left)"
+  "Off-peak {{until}} ({{left}} left)": "Off-peak {{until}} ({{left}} left)",
+  "cache {{percent}}%": "cache {{percent}}%",
+  "{{cached}} of {{input}} input tokens came from the provider's prompt cache": "{{cached}} of {{input}} input tokens came from the provider's prompt cache",
+  "Prompt cache": "Prompt cache",
+  "The share of the input that the provider took from its cache, over the last {{count}} answers": "The share of the input that the provider took from its cache, over the last {{count}} answers",
+  "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.": "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again."
 }

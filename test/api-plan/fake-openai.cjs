@@ -79,6 +79,17 @@ http
       const slow = /\[\[slow:(\d+)\]\]/.exec(words)
       if (slow && last.role !== 'tool') await new Promise((r) => setTimeout(r, Number(slow[1])))
 
+      // [[usage:INPUT:CACHED]]: the answer reports that many input tokens, that many of them from the prompt cache
+      const u = /\[\[usage:(\d+):(\d+)\]\]/.exec(words)
+      const usage = u
+        ? {
+            prompt_tokens: Number(u[1]),
+            completion_tokens: 5,
+            total_tokens: Number(u[1]) + 5,
+            prompt_tokens_details: { cached_tokens: Number(u[2]) },
+          }
+        : { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }
+
       let text = null
       let call = null
       if (last.role === 'tool') {
@@ -109,7 +120,7 @@ http
                   : { role: 'assistant', content: text },
               },
             ],
-            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+            usage,
           })
         )
       }
@@ -121,6 +132,7 @@ http
         res.write(chunk({ role: 'assistant', content: text }))
         res.write(chunk({}, 'stop'))
       }
+      if (u) res.write(`data: ${JSON.stringify({ id: 'fake-1', object: 'chat.completion.chunk', model: 'fake', choices: [], usage })}\n\n`)
       res.end('data: [DONE]\n\n')
     })
   })
