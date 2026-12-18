@@ -1,0 +1,58 @@
+name: Mirror stable to outbox
+
+# The stable line of Rebox lives in the branch `stable` of reproart/rebox. This copies it, one way, to the main branch
+# of reproart/outbox, which is what people see (and where the releases are built). Nothing is ever written to outbox
+# by hand. Tags are not mirrored: a stable version is tagged in outbox, after its build is green.
+#
+# The push has no force, so a commit made in outbox by hand makes this fail instead of being overwritten. The one
+# exception is the very first run: GitHub makes the new repository with a single "Initial commit" (.gitattributes), and
+# that commit, and only that one, is replaced.
+
+on:
+  push:
+    branches: [stable]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-outbox
+  cancel-in-progress: false
+
+env:
+  # the commit GitHub made when reproart/outbox was created
+  OUTBOX_INITIAL_COMMIT: 4804265293692523419a8390317fd16f3bac9820
+
+jobs:
+  mirror:
+    # in outbox itself this file is a copy and must do nothing
+    if: github.repository == 'reproart/rebox'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push stable to outbox
+        env:
+          OUTBOX_DEPLOY_KEY: ${{ secrets.OUTBOX_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${OUTBOX_DEPLOY_KEY}" ]; then echo "The secret OUTBOX_DEPLOY_KEY is not set"; exit 1; fi
+          mkdir -p ~/.ssh
+          install -m 600 /dev/null ~/.ssh/outbox_key
+          printf '%s\n' "${OUTBOX_DEPLOY_KEY}" > ~/.ssh/outbox_key
+          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ${HOME}/.ssh/outbox_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git remote add outbox git@github.com:reproart/outbox.git
+          remote_head="$(git ls-remote outbox refs/heads/main | cut -f1)"
+          echo "outbox main is at: ${remote_head:-nothing}"
+          force=""
+          if [ "${remote_head}" = "${OUTBOX_INITIAL_COMMIT}" ]; then
+            echo "outbox holds only the commit GitHub made at its creation: replacing it (first run)"
+            force="--force"
+          fi
+          git push ${force} outbox "${GITHUB_SHA}:refs/heads/main"
+          echo "outbox main is now ${GITHUB_SHA}"
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/outbox_key
