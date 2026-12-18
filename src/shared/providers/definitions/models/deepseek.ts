@@ -1,11 +1,46 @@
 import { createDeepSeek, type DeepSeekChatOptions } from '@ai-sdk/deepseek'
-import type { LanguageModelV3 } from '@ai-sdk/provider'
+import type { LanguageModelV3, LanguageModelV3Middleware } from '@ai-sdk/provider'
+import { wrapLanguageModel } from 'ai'
 import AbstractAISDKModel, { type CallSettings } from '../../../models/abstract-ai-sdk'
 import { ApiError } from '../../../models/errors'
 import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions } from '../../../models/types'
 import type { ProviderModelInfo, ToolUseScope } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
+
+/**
+ * The AI SDK's DeepSeek provider knows `thinking` but not `reasoning_effort`, and drops what its schema lacks. The
+ * effort therefore travels from the call's provider options (a middleware puts it into a header of the call) to the
+ * request body (a fetch wrapper moves it there and removes the header).
+ */
+export const EFFORT_HEADER = 'x-rebox-reasoning-effort'
+
+export const effortMiddleware: LanguageModelV3Middleware = {
+  specificationVersion: 'v3',
+  transformParams: async ({ params }) => {
+    const effort = params.providerOptions?.deepseek?.reasoningEffort
+    if (typeof effort !== 'string') return params
+    return { ...params, headers: { ...params.headers, [EFFORT_HEADER]: effort } }
+  },
+}
+
+export function fetchWithEffort(inner: typeof fetch = (...args) => globalThis.fetch(...args)): typeof fetch {
+  return async (input, init) => {
+    const headers = new Headers(init?.headers)
+    const effort = headers.get(EFFORT_HEADER)
+    if (!effort) return inner(input, init)
+    headers.delete(EFFORT_HEADER)
+    let body = init?.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.stringify({ ...JSON.parse(body), reasoning_effort: effort })
+      } catch {
+        // not JSON: sent as it is
+      }
+    }
+    return inner(input, { ...init, headers, body })
+  }
+}
 
 interface Options {
   apiKey: string
@@ -33,12 +68,13 @@ export default class DeepSeek extends AbstractAISDKModel {
   protected getProvider() {
     return createDeepSeek({
       apiKey: this.options.apiKey,
+      fetch: fetchWithEffort(),
     })
   }
 
   protected getChatModel(_options: CallChatCompletionOptions): LanguageModelV3 {
     const provider = this.getProvider()
-    return provider.chat(this.options.model.modelId)
+    return wrapLanguageModel({ model: provider.chat(this.options.model.modelId), middleware: effortMiddleware })
   }
 
   protected getCallSettings(_options: CallChatCompletionOptions): CallSettings {

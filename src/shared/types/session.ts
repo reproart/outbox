@@ -2,6 +2,7 @@ import type { LanguageModelUsage } from 'ai'
 import { z } from 'zod'
 import { ArtifactSchema } from '../artifacts'
 import { ChatMapSchema } from '../doc-maps'
+import { THINKING_LEVELS } from '../models/thinking'
 import { SessionSettingsSchema } from '../types/settings'
 import { ModelProviderEnum } from './provider'
 
@@ -242,7 +243,7 @@ export const CopilotCallSchema = z.object({
     .object({
       provider: z.string().optional(),
       modelId: z.string().optional(),
-      thinkingLevel: z.enum(['auto', 'off', 'low', 'medium', 'high']).optional().catch(undefined),
+      thinkingLevel: z.enum(THINKING_LEVELS).optional().catch(undefined),
       temperature: z.number().optional(),
       webBrowsing: z.boolean().optional(),
       knowledgeBases: z.array(z.object({ id: z.number(), name: z.string() })).optional(),

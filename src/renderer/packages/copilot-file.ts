@@ -1,3 +1,4 @@
+import { THINKING_LEVELS } from '@shared/models/thinking'
 import { cleanSkills, type Skill } from '@shared/skills'
 import { cleanStarter, type Starter } from '@shared/starter'
 import type { CopilotDetail, CopilotProfile } from '@shared/types'
@@ -50,7 +51,7 @@ export function buildCopilotFile(copilot: CopilotDetail, images: CopilotFileImag
 const ProfileSchema = z.object({
   provider: z.string().optional(),
   modelId: z.string().optional(),
-  thinkingLevel: z.enum(['auto', 'off', 'low', 'medium', 'high']).optional().catch(undefined),
+  thinkingLevel: z.enum(THINKING_LEVELS).optional().catch(undefined),
   temperature: z.number().optional().catch(undefined),
   webBrowsing: z.boolean().optional().catch(undefined),
   knowledgeBases: z

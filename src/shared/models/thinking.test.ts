@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { effortAfterRejection, mergeProviderOptions, thinkingProviderOptions } from './thinking'
+import {
+  effectiveThinkingLevel,
+  effortAfterRejection,
+  mergeProviderOptions,
+  thinkingLevelsFor,
+  thinkingProviderOptions,
+} from './thinking'
 
 describe('thinkingProviderOptions', () => {
   it('auto and undefined send nothing', () => {
@@ -89,5 +95,49 @@ describe('effortAfterRejection', () => {
   it('drops the parameter when no accepted value is named, ignores other errors', () => {
     expect(effortAfterRejection('reasoning_effort is not supported by this model', 'low')).toBeNull()
     expect(effortAfterRejection('context length exceeded', 'low')).toBeUndefined()
+  })
+})
+
+describe('DeepSeek scale: off, low, high, max', () => {
+  const family = { kind: 'deepseek' } as const
+  it('sends the effort with thinking on, and only "disabled" with it off', () => {
+    expect(thinkingProviderOptions('low', family)).toEqual({
+      deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'low' },
+    })
+    expect(thinkingProviderOptions('high', family)).toEqual({
+      deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'high' },
+    })
+    expect(thinkingProviderOptions('max', family)).toEqual({
+      deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'max' },
+    })
+    // the server reads medium as high: that is what is sent
+    expect(thinkingProviderOptions('medium', family)).toEqual({
+      deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'high' },
+    })
+    expect(thinkingProviderOptions('off', family)).toEqual({ deepseek: { thinking: { type: 'disabled' } } })
+  })
+
+  it('"max" is the highest level for every other API', () => {
+    expect(thinkingProviderOptions('max', { kind: 'openai' })).toEqual({ openai: { reasoningEffort: 'high' } })
+    expect(thinkingProviderOptions('max', { kind: 'anthropic' })).toEqual({
+      anthropic: { thinking: { type: 'enabled', budgetTokens: 24576 } },
+    })
+    expect(thinkingProviderOptions('max', { kind: 'openrouter' })).toEqual({
+      openrouter: { reasoning: { effort: 'high' } },
+    })
+  })
+
+  it('the menu offers off, low, high, max for DeepSeek and the usual four for the rest', () => {
+    expect(thinkingLevelsFor('deepseek')).toEqual(['auto', 'off', 'low', 'high', 'max'])
+    expect(thinkingLevelsFor('openai')).toEqual(['auto', 'off', 'low', 'medium', 'high'])
+    expect(thinkingLevelsFor(undefined)).toEqual(['auto', 'off', 'low', 'medium', 'high'])
+  })
+
+  it('shows what the API will do with a stored level', () => {
+    expect(effectiveThinkingLevel('medium', 'deepseek')).toBe('high')
+    expect(effectiveThinkingLevel('max', 'deepseek')).toBe('max')
+    expect(effectiveThinkingLevel('max', 'openai')).toBe('high')
+    expect(effectiveThinkingLevel('medium', 'openai')).toBe('medium')
+    expect(effectiveThinkingLevel('auto', 'deepseek')).toBe('auto')
   })
 })

@@ -87,7 +87,7 @@ How to ask: say what you remember in your own words (*"the invoice script, the o
 
 ## Thinking level
 
-The lightbulb next to the input sets how much the model reasons: *Model default* sends nothing, *Off* turns reasoning off (also for local Qwen3 or GLM-style models), *Low*, *Medium*, *High*. Rebox translates the choice into each provider's own parameter, and remembers your last choice for new chats. If a server does not accept a level, Rebox switches to the nearest level it accepts.
+The lightbulb next to the input sets how much the model reasons: *Model default* sends nothing, *Off* turns reasoning off (also for local Qwen3 or GLM-style models), *Low*, *Medium*, *High*. Rebox translates the choice into each provider's own parameter, and remembers your last choice for new chats. If a server does not accept a level, Rebox switches to the nearest level it accepts. **DeepSeek** has a scale of its own, so its menu is *Model default (High)* (the server's default), *Off*, *Low*, *High*, *Max*: the level is sent as `reasoning_effort` (the server reads *Medium* as *High*, so it is not offered; a *Medium* kept from before is shown as *High*), and the lightbulb's hint names what will be used. *Max* exists only there: for every other provider a stored *Max* (for example from a copilot) counts as *High*.
 
 ## Long pasted text
 

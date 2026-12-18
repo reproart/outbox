@@ -1878,6 +1878,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 {onThinkingLevelChange && modelInfo?.capabilities?.includes('reasoning') && (
                   <ThinkingLevelMenu
                     level={thinkingLevel ?? 'auto'}
+                    providerId={model?.provider}
                     onChange={(level) => {
                       onThinkingLevelChange(level)
                       dom.focusMessageInput()

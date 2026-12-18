@@ -11,8 +11,30 @@ import {
  * fine-tuning (Claude budget, Gemini level…) stays in the session settings and is overridden
  * only when a level other than auto is chosen.
  */
-export const THINKING_LEVELS = ['auto', 'off', 'low', 'medium', 'high'] as const
+export const THINKING_LEVELS = ['auto', 'off', 'low', 'medium', 'high', 'max'] as const
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
+/** The levels every API has; `max` exists only where the provider offers it (see thinkingLevelsFor) */
+type BasicLevel = 'off' | 'low' | 'medium' | 'high'
+
+/**
+ * The levels the menu offers for a provider. DeepSeek's own scale is none / low / high / max (its API turns
+ * minimal into low, and medium / xhigh into high), so "medium" is not offered there; every other provider has
+ * the usual four, and a `max` kept from another provider counts as `high` there.
+ */
+export function thinkingLevelsFor(providerId: string | undefined): readonly ThinkingLevel[] {
+  return providerId === 'deepseek' ? ['auto', 'off', 'low', 'high', 'max'] : ['auto', 'off', 'low', 'medium', 'high']
+}
+
+/** What the API will really do for a stored level on this provider: DeepSeek reads medium as high, others have no max */
+export function effectiveThinkingLevel(level: ThinkingLevel, providerId: string | undefined): ThinkingLevel {
+  if (providerId === 'deepseek') return level === 'medium' ? 'high' : level
+  return level === 'max' ? 'high' : level
+}
+
+/** DeepSeek's reasoning_effort for a level (the server's own default is high) */
+export function deepseekEffort(level: Exclude<ThinkingLevel, 'auto' | 'off'>): 'low' | 'high' | 'max' {
+  return level === 'low' ? 'low' : level === 'max' ? 'max' : 'high'
+}
 
 /** Token budgets for APIs that take a budget instead of a level (Claude, Gemini 2.5) */
 export const THINKING_BUDGETS = { low: 2048, medium: 8192, high: 24576 } as const
@@ -29,7 +51,7 @@ export type ThinkingFamily =
 
 type ProviderOptions = Record<string, Record<string, JSONValue>>
 
-function googleLevel(modelId: string, level: Exclude<ThinkingLevel, 'auto'>): GoogleThinkingLevel | undefined {
+function googleLevel(modelId: string, level: BasicLevel): GoogleThinkingLevel | undefined {
   const supported = getSupportedGoogleThinkingLevels(modelId)
   if (supported.length === 0) return undefined
   if (level === 'off') return supported[0]
@@ -45,6 +67,21 @@ export function thinkingProviderOptions(
   family: ThinkingFamily
 ): ProviderOptions | undefined {
   if (!level || level === 'auto') return undefined
+  const on = level !== 'off'
+  if (family.kind === 'deepseek') {
+    return {
+      deepseek: {
+        thinking: { type: on ? 'enabled' : 'disabled' },
+        // the AI SDK's DeepSeek provider has no such option: the model class puts it into the request (see deepseek.ts)
+        ...(on ? { reasoningEffort: deepseekEffort(level as Exclude<ThinkingLevel, 'auto' | 'off'>) } : {}),
+      },
+    }
+  }
+  // `max` is DeepSeek's alone: for every other API it is the highest level they have
+  return thinkingProviderOptionsBasic(level === 'max' ? 'high' : level, family)
+}
+
+function thinkingProviderOptionsBasic(level: BasicLevel, family: ThinkingFamily): ProviderOptions | undefined {
   const on = level !== 'off'
   switch (family.kind) {
     case 'openai':
@@ -69,7 +106,7 @@ export function thinkingProviderOptions(
       // OpenRouter translates its unified `reasoning` into each upstream model's format
       return { openrouter: { reasoning: on ? { effort: level } : { enabled: false } } }
     case 'deepseek':
-      return { deepseek: { thinking: { type: on ? 'enabled' : 'disabled' } } }
+      return undefined // handled by thinkingProviderOptions
     case 'openai-compatible': {
       const options: Record<string, JSONValue> = {}
       if (on) options.reasoningEffort = level
