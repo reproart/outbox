@@ -1,5 +1,6 @@
 import { app, type BrowserWindow, Menu, MenuItem, type MenuItemConstructorOptions, shell } from 'electron'
 import Locale from './locales'
+import { BRAND, ISSUES_URL, REPO_URL } from '../shared/brand'
 
 interface DarwinMenuItemConstructorOptions extends MenuItemConstructorOptions {
   selector?: string
@@ -63,17 +64,17 @@ export default class MenuBuilder {
 
   buildDarwinTemplate(): MenuItemConstructorOptions[] {
     const subMenuAbout: DarwinMenuItemConstructorOptions = {
-      label: 'Rebox',
+      label: BRAND.name,
       submenu: [
         {
-          label: 'About Rebox',
+          label: `About ${BRAND.name}`,
           selector: 'orderFrontStandardAboutPanel:',
         },
         { type: 'separator' },
         { label: 'Services', submenu: [] },
         { type: 'separator' },
         {
-          label: 'Hide Rebox',
+          label: `Hide ${BRAND.name}`,
           accelerator: 'Command+H',
           selector: 'hide:',
         },
@@ -203,9 +204,9 @@ export default class MenuBuilder {
       label: 'Help',
       submenu: [
         {
-          label: 'Rebox on GitHub',
+          label: `${BRAND.name} on GitHub`,
           click() {
-            shell.openExternal('https://github.com/reproart/rebox')
+            shell.openExternal(REPO_URL)
           },
         },
         {
@@ -223,7 +224,7 @@ export default class MenuBuilder {
         {
           label: 'Search Issues',
           click() {
-            shell.openExternal('https://github.com/reproart/rebox/issues')
+            shell.openExternal(ISSUES_URL)
           },
         },
       ],
@@ -294,9 +295,9 @@ export default class MenuBuilder {
         label: 'Help',
         submenu: [
           {
-            label: 'Rebox on GitHub',
+            label: `${BRAND.name} on GitHub`,
             click() {
-              shell.openExternal('https://github.com/reproart/rebox')
+              shell.openExternal(REPO_URL)
             },
           },
           {
@@ -314,7 +315,7 @@ export default class MenuBuilder {
           {
             label: 'Search Issues',
             click() {
-              shell.openExternal('https://github.com/reproart/rebox/issues')
+              shell.openExternal(ISSUES_URL)
             },
           },
         ],

@@ -1,12 +1,13 @@
 import AutoLaunch from 'auto-launch'
 import { getSettings } from './store-node'
+import { BRAND } from '../shared/brand'
 
 // 开机自启动
 let _autoLaunch: AutoLaunch | null = null
 
 export function get() {
   if (!_autoLaunch) {
-    _autoLaunch = new AutoLaunch({ name: 'Rebox' })
+    _autoLaunch = new AutoLaunch({ name: BRAND.name })
   }
   return _autoLaunch
 }

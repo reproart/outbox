@@ -59,6 +59,7 @@ import { registerNotesFolderHandlers } from './notes-folder-ipc'
 import { registerOpenFolderHandlers } from './open-folder'
 import { registerVoiceHandlers } from './voice'
 import { registerZimHandlers, stopKiwix } from './zim'
+import { BRAND, isDeepLinkArg } from '../shared/brand'
 
 const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
   .then((mod) => mod.getInitPromise())
@@ -152,7 +153,7 @@ const getAssetPath = (...paths: string[]): string => {
 }
 
 // 开发环境使用 rebox-dev:// 协议，避免和正式版冲突
-const PROTOCOL_SCHEME = process.defaultApp ? 'rebox-dev' : 'rebox'
+const PROTOCOL_SCHEME = process.defaultApp ? `${BRAND.protocol}-dev` : BRAND.protocol
 
 if (process.defaultApp) {
   if (process.argv.length >= 2) {
@@ -274,7 +275,7 @@ function createTray() {
       accelerator: 'Command+Q',
     },
   ])
-  tray.setToolTip('Rebox')
+  tray.setToolTip(BRAND.name)
   tray.setContextMenu(contextMenu)
   tray.on('double-click', showOrHideWindow)
   return tray
@@ -533,7 +534,7 @@ if (!gotTheLock) {
 } else {
   app.on('second-instance', async (event, commandLine, workingDirectory) => {
     // on windows and linux, the deep link is passed in the command line
-    const url = commandLine.find((arg) => arg.startsWith('rebox://') || arg.startsWith('rebox-dev://'))
+    const url = commandLine.find(isDeepLinkArg)
 
     if (url) {
       // Deep Link 场景：总是显示并聚焦窗口
@@ -597,7 +598,7 @@ if (!gotTheLock) {
       // 处理启动时的 Deep Link (Windows/Linux)
       // macOS 会通过 open-url 事件处理，不需要在这里处理
       if (process.platform !== 'darwin') {
-        const url = process.argv.find((arg) => arg.startsWith('rebox://') || arg.startsWith('rebox-dev://'))
+        const url = process.argv.find(isDeepLinkArg)
         if (url && mainWindow) {
           // 确保窗口加载完成后再处理 Deep Link
           if (mainWindow.webContents.isLoading()) {

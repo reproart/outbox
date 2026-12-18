@@ -7,6 +7,7 @@ import type { ThinkingFamily } from '../../../models/thinking'
 import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { buildOpenRouterImageRequest, OPENROUTER_IMAGES_URL, parseOpenRouterImageResponse } from './openrouter-images'
+import { BRAND, REPO_URL } from '../../../brand'
 
 interface Options {
   apiKey: string
@@ -43,8 +44,8 @@ export default class OpenRouter extends AbstractAISDKModel {
     return createOpenRouter({
       apiKey: this.options.apiKey,
       headers: {
-        'HTTP-Referer': 'https://github.com/reproart/rebox',
-        'X-Title': 'Rebox',
+        'HTTP-Referer': REPO_URL,
+        'X-Title': BRAND.name,
       },
     })
   }
@@ -84,8 +85,8 @@ export default class OpenRouter extends AbstractAISDKModel {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${this.options.apiKey}`,
-          'HTTP-Referer': 'https://github.com/reproart/rebox',
-          'X-Title': 'Rebox',
+          'HTTP-Referer': REPO_URL,
+          'X-Title': BRAND.name,
         },
         body: JSON.stringify(body),
         signal,

@@ -1,8 +1,9 @@
 import type { BrowserWindow } from 'electron'
 import log from 'electron-log/main'
+import { normalizeDeepLink } from '../shared/brand'
 
 export function handleDeepLink(mainWindow: BrowserWindow, link: string) {
-  const normalizedLink = link.replace(/^rebox-dev:\/\//, 'rebox://')
+  const normalizedLink = normalizeDeepLink(link)
   const url = new URL(normalizedLink)
 
   // Rebox: the query can carry a provider config or an MCP server config with keys, so it stays out of the log

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
 import icon from '../static/icon.png'
 import { navigateToSettings } from './Settings'
+import { BRAND } from '@shared/brand'
 
 const Welcome = NiceModal.create(() => {
   const { t } = useTranslation()
@@ -30,7 +31,7 @@ const Welcome = NiceModal.create(() => {
           <Stack gap="sm" align="center">
             <Image src={icon} w={86} h={86} />
             <Stack gap="3xs" align="center">
-              <Title order={3}>Rebox</Title>
+              <Title order={3}>{BRAND.name}</Title>
               <Text size="md">{t('An easy-to-use AI client app')}</Text>
             </Stack>
           </Stack>

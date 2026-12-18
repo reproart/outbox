@@ -15,6 +15,7 @@ import { store } from '../store-node'
 import { getLogger } from '../util'
 import { failure } from './router'
 import { type BridgeResult, createLocalApiServer } from './server'
+import { LOCAL_API_DOCS_URL } from '../../shared/brand'
 
 const log = getLogger('local-api')
 const STORE_KEY = 'localApi' as never
@@ -121,7 +122,7 @@ export function initLocalApi(getWindow: () => BrowserWindow | null) {
         port: settings.port,
         token: settings.token,
         pid: process.pid,
-        docs: 'https://github.com/reproart/rebox/blob/main/docs/local-api.md',
+        docs: LOCAL_API_DOCS_URL,
       },
       null,
       2

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { rename, rm } from 'node:fs/promises'
+import { RELEASES_API_URL } from '../shared/brand'
 
 /**
  * Update check against GitHub Releases: pure helpers without Electron (see app-updater.ts).
@@ -9,7 +10,7 @@ import { rename, rm } from 'node:fs/promises'
  *   rebox-0.1.5-mac-arm64.dmg, rebox-0.1.5-win-x64-Setup.exe
  */
 
-export const RELEASES_API = 'https://api.github.com/repos/reproart/rebox/releases?per_page=20'
+export const RELEASES_API = RELEASES_API_URL
 
 export interface GithubAsset {
   name: string

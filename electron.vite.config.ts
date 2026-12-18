@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { visualizer } from 'rollup-plugin-visualizer'
 import type { Plugin } from 'vite'
+import { BRAND } from './src/shared/brand'
 import { withCsp } from './src/shared/csp'
 import packageJson from './release/app/package.json'
 /**
@@ -18,6 +19,16 @@ export function injectViewportContent(): Plugin {
     name: 'inject-viewport-content',
     transformIndexHtml(html) {
       return html.replace('%VIEWPORT_CONTENT%', content)
+    },
+  }
+}
+
+/** The name of the app (src/shared/brand.ts) into the title and the splash of the page */
+export function brandName(): Plugin {
+  return {
+    name: 'brand-name',
+    transformIndexHtml(html) {
+      return html.replaceAll('%BRAND_NAME%', BRAND.name)
     },
   }
 }
@@ -150,6 +161,7 @@ export default defineConfig(({ mode }) => {
         react({}),
         dvhToVh(),
         injectViewportContent(),
+        brandName(),
         contentSecurityPolicy(),
         visualizer({
           filename: 'release/app/dist/renderer/stats.html',

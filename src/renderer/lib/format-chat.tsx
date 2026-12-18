@@ -6,6 +6,7 @@ import * as base64 from '@/packages/base64'
 import storage from '@/storage'
 import type { Message, MessageToolCallPart, SessionThread } from '../../shared/types'
 import { getMessageText } from '../../shared/utils/message'
+import { BRAND, REPO_URL } from '@shared/brand'
 
 type ToolCallSummary = {
   id: string
@@ -255,7 +256,7 @@ export function formatChatAsTxt(sessionName: string, threads: SessionThread[]) {
     content += '\n\n\n\n'
   }
   content += `========================================================================\n\n`
-  content += `Exported from Rebox (https://github.com/reproart/rebox)`
+  content += `Exported from ${BRAND.name} (${REPO_URL})`
   return content
 }
 
@@ -353,7 +354,7 @@ export async function formatChatAsHtml(sessionName: string, threads: SessionThre
         <hr />
         ${content}
         <hr />
-        <p>Exported from <a href="https://github.com/reproart/rebox" target="_blank">Rebox</a></p>
+        <p>Exported from <a href="${REPO_URL}" target="_blank">${BRAND.name}</a></p>
     </div>
 </body>
 </html>

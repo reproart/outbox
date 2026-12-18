@@ -40,6 +40,7 @@ import { settingsStore, useLanguage } from './stores/settingsStore'
 import { useUIStore } from './stores/uiStore'
 import { installUpdate, showUpdateInFolder, useUpdateStore } from './stores/updateStore'
 import { CHATBOX_BUILD_PLATFORM, CHATBOX_BUILD_TARGET } from './variables'
+import { BRAND } from '@shared/brand'
 
 export default function Sidebar() {
   const { t } = useTranslation()
@@ -203,7 +204,7 @@ export default function Sidebar() {
             </Tooltip>
             <Flex align="center" onClick={() => navigate({ to: '/about' })} style={{ cursor: 'pointer' }}>
               <Text span c="chatbox-secondary" size="xl" lh={1.2} fw="700">
-                Rebox
+                {BRAND.name}
               </Text>
             </Flex>
             {FORCE_ENABLE_DEV_PAGES && <ThemeSwitchButton size="xs" />}

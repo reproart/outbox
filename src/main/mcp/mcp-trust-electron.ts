@@ -7,6 +7,7 @@ import { getSettings } from '../store-node'
 import { McpTrust, type StdioParams, type TrustQuestion } from './mcp-trust'
 import type { Decision, SystemScriptAsk } from '../skill-system-script'
 import type { ShellRun } from './shell-server'
+import { BRAND } from '../../shared/brand'
 
 /** The MCP trust store of this app (see mcp-trust.ts), asking in native dialogs */
 
@@ -100,7 +101,7 @@ function texts() {
 async function showButtons(message: string, detail: string, buttons: string[]): Promise<number> {
   const options = {
     type: 'warning' as const,
-    title: 'Rebox',
+    title: BRAND.name,
     message,
     detail,
     buttons,

@@ -7,6 +7,7 @@ import { useIsLargeScreen, useIsSmallScreen } from '@/hooks/useScreenChange'
 import platform from '@/platform'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIStore } from '@/stores/uiStore'
+import { BRAND } from '@shared/brand'
 
 /** The last part of a folder path: how the folder is called on the switch */
 export function folderLabel(folder: string): string {
@@ -61,7 +62,7 @@ export function NotesTitle(props: { onNew: () => void }) {
           value={source}
           onChange={(v) => setSource(v === 'folder' ? 'folder' : 'rebox')}
           data={[
-            { label: 'Rebox', value: 'rebox' },
+            { label: BRAND.name, value: 'rebox' },
             { label: folderLabel(folder ?? ''), value: 'folder' },
           ]}
         />

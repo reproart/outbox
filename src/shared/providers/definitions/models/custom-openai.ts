@@ -8,6 +8,7 @@ import { createFetchWithProxy } from '../../../models/utils/fetch-proxy'
 import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeOpenAIApiHostAndPath } from '../../../utils/llm_utils'
+import { BRAND, REPO_URL } from '../../../brand'
 
 interface Options {
   apiKey: string
@@ -60,8 +61,8 @@ export default class CustomOpenAI extends AbstractAISDKModel {
       fetch: fetchFunction,
       headers: this.options.apiHost.includes('openrouter.ai')
         ? {
-            'HTTP-Referer': 'https://github.com/reproart/rebox',
-            'X-Title': 'Rebox',
+            'HTTP-Referer': REPO_URL,
+            'X-Title': BRAND.name,
           }
         : this.options.apiHost.includes('aihubmix.com')
           ? {
