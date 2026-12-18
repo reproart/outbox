@@ -57,6 +57,8 @@ export const uiStore = createStore(
           onSave?: () => void
         } | null,
         widthFull: false, // Stored UI preference
+        // Rebox: the preview of a note in the editor follows the text as it is scrolled (and the other way round)
+        noteScrollSync: true,
         showCopilotsInNewSession: false,
         sidebarWidth: null as number | null, // Custom sidebar width, null means use default
       },
@@ -84,6 +86,7 @@ export const uiStore = createStore(
         },
 
         setTagFilter: (tagFilter: string[]) => set({ tagFilter }),
+        setNoteScrollSync: (noteScrollSync: boolean) => set({ noteScrollSync }),
         setNotesSource: (notesSource: 'rebox' | 'folder') => set({ notesSource, tagFilter: [] }),
         toggleTagFilter: (tag: string) =>
           set((state) => ({
@@ -244,6 +247,7 @@ export const uiStore = createStore(
       version: 0,
       partialize: (state) => ({
         widthFull: state.widthFull,
+        noteScrollSync: state.noteScrollSync,
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,
         sessionWebBrowsingMap: state.sessionWebBrowsingMap,

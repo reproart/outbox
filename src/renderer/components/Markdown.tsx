@@ -82,6 +82,20 @@ function remarkAddCodeIndex() {
   }
 }
 
+/** Tells which line of the source each block of the text starts at (what a preview beside an editor scrolls by) */
+function remarkBlockLines(options: { onBlockLines: (lines: number[]) => void }) {
+  // biome-ignore lint/suspicious/noExplicitAny: remark AST nodes lack a friendly type here
+  return (tree: any) => {
+    // only what is drawn: raw html and link definitions leave no block behind
+    options.onBlockLines(
+      // biome-ignore lint/suspicious/noExplicitAny: remark AST nodes lack a friendly type here
+      (tree.children as any[])
+        .filter((n) => n.type !== 'html' && n.type !== 'definition' && n.type !== 'yaml')
+        .map((n) => n.position?.start?.line ?? 0)
+    )
+  }
+}
+
 function Markdown(props: {
   children: string
   uniqueId?: string
@@ -95,6 +109,8 @@ function Markdown(props: {
   onPreviewWebpage?: () => void
   /** handles a link to a place inside the app (`#page`); the link then does not open a browser */
   onInternalLink?: (href: string) => void
+  /** told, as the text is read, the line of the source each of its blocks starts at */
+  onBlockLines?: (lines: number[]) => void
 }) {
   const {
     children,
@@ -108,6 +124,7 @@ function Markdown(props: {
     onCodeCopy,
     onPreviewWebpage,
     onInternalLink,
+    onBlockLines,
   } = props
 
   const codeFences = useMemo(() => (children.match(/```/g) || []).length, [children])
@@ -115,11 +132,13 @@ function Markdown(props: {
 
   return (
     <ReactMarkdown
-      remarkPlugins={
-        enableLaTeXRendering
-          ? [remarkGfm, remarkMath, remarkBreaks, remarkAddCodeIndex]
-          : [remarkGfm, remarkBreaks, remarkAddCodeIndex]
-      }
+      remarkPlugins={[
+        remarkGfm,
+        ...(enableLaTeXRendering ? [remarkMath] : []),
+        remarkBreaks,
+        remarkAddCodeIndex,
+        ...(onBlockLines ? [[remarkBlockLines, { onBlockLines }] as never] : []),
+      ]}
       rehypePlugins={[rehypeKatex]}
       className={`break-words [overflow-wrap:anywhere] ${className || ''}`}
       // react-markdown's default defaultUrlTransform will incorrectly encode query parameters in URLs (e.g. & becomes &amp;)

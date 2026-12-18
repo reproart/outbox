@@ -1641,5 +1641,20 @@
   "DeepSeek peak hours": "Пиковые часы DeepSeek",
   "DeepSeek off-peak hours: half price": "Непиковые часы DeepSeek: полцены",
   "peak": "пик",
-  "½ price": "½ цены"
+  "½ price": "½ цены",
+  "Scroll the preview with the text": "Прокручивать превью вместе с текстом",
+  "Auto-format": "Автоформат",
+  "Auto-format: the model fixes mistakes and lays the text out as Markdown (the selection, or the whole note). You see the changes before anything is replaced.": "Автоформат: модель исправляет ошибки и оформляет текст как Markdown (выделение или вся заметка). Изменения видны до того, как что-то будет заменено.",
+  "Auto-format needs a model: choose a default chat model first.": "Для автоформата нужна модель: сначала выберите модель чата по умолчанию.",
+  "Nothing to change: the text is already in order.": "Менять нечего: текст уже в порядке.",
+  "Tags missing in the result: {{items}}": "В результате нет тегов: {{items}}",
+  "Links missing in the result: {{items}}": "В результате нет ссылок: {{items}}",
+  "Numbers missing in the result: {{items}}": "В результате нет чисел: {{items}}",
+  "The result is much shorter than the text: something may have been dropped.": "Результат заметно короче текста: возможно, что-то пропало.",
+  "The result is much longer than the text: something may have been added.": "Результат заметно длиннее текста: возможно, что-то добавилось.",
+  "Part {{parts}} was left as it was: the model did not return it whole.": "Часть {{parts}} оставлена как была: модель вернула её не целиком.",
+  "Formatting… part {{part}} of {{parts}}": "Форматирование… часть {{part}} из {{parts}}",
+  "Formatting…": "Форматирование…",
+  "Review the formatting: nothing is changed until you accept.": "Проверьте форматирование: пока вы не примете, ничего не меняется.",
+  "Accept": "Принять"
 }

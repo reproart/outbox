@@ -28,13 +28,20 @@ import {
   IconSparkles,
   IconStrikethrough,
   IconTable,
+  IconWand,
 } from '@tabler/icons-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { IconArrowsVertical } from '@tabler/icons-react'
+import type { FormatWarning } from '@shared/note-autoformat'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
+import { autoformatText } from '@/packages/note-ai/autoformat'
+import { useUIStore } from '@/stores/uiStore'
+import { FormatBar, FormatReview } from './FormatReview'
 import { NoteAiPanel, type NoteAiSource } from './NoteAiPanel'
+import { useScrollSync } from './note-scroll-sync'
 import { NoteText } from './NoteText'
 
 /**
@@ -106,6 +113,18 @@ export function NoteEditor(props: {
   const [confirming, setConfirming] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const previewRef = useRef<HTMLDivElement>(null)
+  const blockLines = useRef<number[]>([])
+  const scrollSync = useUIStore((s) => s.noteScrollSync)
+  const setScrollSync = useUIStore((s) => s.setNoteScrollSync)
+  /** the model formatting the text: running, waiting for a yes (with what it made), or a word about it */
+  const [format, setFormat] = useState<
+    | { phase: 'running'; part: number; parts: number }
+    | { phase: 'review'; source: NoteAiSource; result: string; warnings: FormatWarning[] }
+    | { phase: 'info' | 'error'; message: string }
+    | null
+  >(null)
+  const formatAbort = useRef<AbortController | null>(null)
   const dirty = draft !== props.initial
   const canSave = draft.trim() !== '' && dirty
 
@@ -118,6 +137,8 @@ export function NoteEditor(props: {
   const italic = () => run((s) => wrapSelection(s, '*', t('italic') ?? 'italic'))
   const link = () => run(insertLink)
   const leave = () => (dirty ? setConfirming(true) : props.onCancel())
+  // leaving the editor stops what the model is writing
+  useEffect(() => () => formatAbort.current?.abort(), [])
   const save = () => {
     if (canSave) props.onSave(draft)
   }
@@ -186,6 +207,57 @@ export function NoteEditor(props: {
   }
 
   const words = wordCount(draft)
+  const reviewing = format?.phase === 'review'
+  const locked = format?.phase === 'running' || reviewing
+
+  // the preview follows the text (and the other way round), except while the changes of a formatting are shown
+  useScrollSync({
+    enabled: preview && scrollSync && !reviewing,
+    editor: ref,
+    preview: previewRef,
+    blockLines,
+    text: draft,
+  })
+
+  const startFormat = async () => {
+    if (!props.ai?.modelName || locked) return
+    const source = getSource()
+    if (!source.text.trim()) {
+      setFormat({ phase: 'info', message: t('There is no text to work on.') })
+      return
+    }
+    formatAbort.current = new AbortController()
+    setFormat({ phase: 'running', part: 1, parts: 1 })
+    try {
+      const { result, warnings } = await autoformatText(source.text, props.ai.ask, {
+        signal: formatAbort.current.signal,
+        scope: source.scope,
+        onProgress: (part, parts) => setFormat({ phase: 'running', part, parts }),
+      })
+      setFormat(
+        result === source.text && warnings.length === 0
+          ? { phase: 'info', message: t('Nothing to change: the text is already in order.') }
+          : { phase: 'review', source, result, warnings }
+      )
+    } catch (e) {
+      if (formatAbort.current?.signal.aborted) {
+        setFormat(null)
+        return
+      }
+      setFormat({ phase: 'error', message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  const stopFormat = () => {
+    formatAbort.current?.abort()
+    setFormat(null)
+  }
+  const acceptFormat = () => {
+    if (format?.phase !== 'review') return
+    // typing is not allowed while the changes are looked at, and an edit that is refused would not be undoable
+    if (ref.current) ref.current.readOnly = false
+    if (replaceWith(format.source, format.result)) setFormat(null)
+    else setFormat({ phase: 'error', message: t('The text has changed since the command was run. Run it again.') })
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="note-editor">
@@ -218,6 +290,20 @@ export function NoteEditor(props: {
             <ScalableIcon icon={IconLayoutColumns} size={16} />
           </ActionIcon>
         </Tooltip>
+        {preview && (
+          <Tooltip label={t('Scroll the preview with the text')} withArrow openDelay={400}>
+            <ActionIcon
+              variant={scrollSync ? 'light' : 'subtle'}
+              color={scrollSync ? undefined : 'chatbox-tertiary'}
+              size="md"
+              aria-label={t('Scroll the preview with the text') ?? 'Scroll the preview with the text'}
+              aria-pressed={scrollSync}
+              onClick={() => setScrollSync(!scrollSync)}
+            >
+              <ScalableIcon icon={IconArrowsVertical} size={16} />
+            </ActionIcon>
+          </Tooltip>
+        )}
         <Button
           size="compact-sm"
           variant="light"
@@ -284,6 +370,32 @@ export function NoteEditor(props: {
         <ToolButton icon={IconLink} label={t('Link')} hint="Ctrl/⌘K" onClick={link} />
         <ToolButton icon={IconTable} label={t('Table')} onClick={() => run(insertTable)} />
         <ToolButton icon={IconSourceCode} label={t('Block of code')} onClick={() => run(insertCodeBlock)} />
+        <Sep />
+        <Tooltip
+          label={
+            props.ai?.modelName
+              ? t(
+                  'Auto-format: the model fixes mistakes and lays the text out as Markdown (the selection, or the whole note). You see the changes before anything is replaced.'
+                )
+              : t('Auto-format needs a model: choose a default chat model first.')
+          }
+          withArrow
+          multiline
+          w={280}
+          openDelay={400}
+        >
+          <ActionIcon
+            variant={locked ? 'light' : 'subtle'}
+            color={locked ? undefined : 'chatbox-tertiary'}
+            size="md"
+            disabled={!props.ai?.modelName || locked}
+            aria-label={t('Auto-format') ?? 'Auto-format'}
+            data-testid="autoformat"
+            onClick={() => void startFormat()}
+          >
+            <ScalableIcon icon={IconWand} size={16} />
+          </ActionIcon>
+        </Tooltip>
         <div className="flex-1" />
         <Text size="xs" c="chatbox-tertiary" mr={4} data-testid="note-words">
           {t('{{count}} words', { count: words })}
@@ -303,6 +415,15 @@ export function NoteEditor(props: {
         </div>
       )}
 
+      {format && (
+        <FormatBar
+          state={format.phase === 'review' ? { phase: 'review', warnings: format.warnings } : format}
+          onStop={stopFormat}
+          onAccept={acceptFormat}
+          onDiscard={() => setFormat(null)}
+        />
+      )}
+
       <div className="flex min-h-0 flex-1">
         <textarea
           ref={ref}
@@ -313,16 +434,28 @@ export function NoteEditor(props: {
           placeholder={t('Write a note. Markdown and #tags work here.') ?? ''}
           aria-label={t('Note') ?? 'Note'}
           spellCheck
+          readOnly={locked}
           className="h-full min-w-0 flex-1 resize-none border-0 bg-transparent p-4 text-[15px] leading-relaxed outline-none"
           style={{ color: 'inherit', fontFamily: 'inherit' }}
         />
-        {preview && (
-          <div
-            className="min-w-0 flex-1 overflow-y-auto border-0 border-l border-solid border-chatbox-border-primary p-4"
-            data-testid="note-preview"
-          >
-            <NoteText id="preview" text={draft} />
-          </div>
+        {reviewing && format.phase === 'review' ? (
+          <FormatReview before={format.source.text} after={format.result} />
+        ) : (
+          preview && (
+            <div
+              ref={previewRef}
+              className="min-w-0 flex-1 overflow-y-auto border-0 border-l border-solid border-chatbox-border-primary p-4"
+              data-testid="note-preview"
+            >
+              <NoteText
+                id="preview"
+                text={draft}
+                onBlockLines={(lines) => {
+                  blockLines.current = lines
+                }}
+              />
+            </div>
+          )
         )}
       </div>
     </div>

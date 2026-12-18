@@ -1641,5 +1641,20 @@
   "DeepSeek peak hours": "DeepSeek peak hours",
   "DeepSeek off-peak hours: half price": "DeepSeek off-peak hours: half price",
   "peak": "peak",
-  "½ price": "½ price"
+  "½ price": "½ price",
+  "Scroll the preview with the text": "Scroll the preview with the text",
+  "Auto-format": "Auto-format",
+  "Auto-format: the model fixes mistakes and lays the text out as Markdown (the selection, or the whole note). You see the changes before anything is replaced.": "Auto-format: the model fixes mistakes and lays the text out as Markdown (the selection, or the whole note). You see the changes before anything is replaced.",
+  "Auto-format needs a model: choose a default chat model first.": "Auto-format needs a model: choose a default chat model first.",
+  "Nothing to change: the text is already in order.": "Nothing to change: the text is already in order.",
+  "Tags missing in the result: {{items}}": "Tags missing in the result: {{items}}",
+  "Links missing in the result: {{items}}": "Links missing in the result: {{items}}",
+  "Numbers missing in the result: {{items}}": "Numbers missing in the result: {{items}}",
+  "The result is much shorter than the text: something may have been dropped.": "The result is much shorter than the text: something may have been dropped.",
+  "The result is much longer than the text: something may have been added.": "The result is much longer than the text: something may have been added.",
+  "Part {{parts}} was left as it was: the model did not return it whole.": "Part {{parts}} was left as it was: the model did not return it whole.",
+  "Formatting… part {{part}} of {{parts}}": "Formatting… part {{part}} of {{parts}}",
+  "Formatting…": "Formatting…",
+  "Review the formatting: nothing is changed until you accept.": "Review the formatting: nothing is changed until you accept.",
+  "Accept": "Accept"
 }
