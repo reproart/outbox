@@ -186,7 +186,7 @@ jobs:
         run: |
           f=".github/release-notes/${GITHUB_REF_NAME}.md"
           if [ -f "$f" ]; then cp "$f" notes.md; else echo "Outbox ${GITHUB_REF_NAME}" > notes.md; fi
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           name: Outbox ${{ github.ref_name }}
           body_path: notes.md
