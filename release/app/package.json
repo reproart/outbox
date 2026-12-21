@@ -1,7 +1,7 @@
 {
   "name": "outbox",
   "productName": "outbox",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Outbox - the stable line of Rebox, a lean desktop client for AI models (fork of Chatbox CE)",
   "author": {
     "name": "reproart",
